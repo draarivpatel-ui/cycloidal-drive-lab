@@ -53,19 +53,21 @@ HOUSING_PIN_SEGMENTS = 48
 
 CARRIER_PLATE_THICKNESS_MM = 4.0
 CARRIER_PIN_HEIGHT_MM = 8.0
-CARRIER_HUB_RADIUS_MM = 6.0
-CARRIER_HUB_HEIGHT_MM = 5.0
-CARRIER_OUTER_RADIUS_MM = 28.0
-CARRIER_LOOP_SAMPLES = 360
+CARRIER_OUTER_RADIUS_MM = 44.0
+CARRIER_CENTER_CLEARANCE_RADIUS_MM = 10.75
+CARRIER_SPACER_INNER_RADIUS_MM = 41.0
+CARRIER_SPACER_HEIGHT_MM = 1.5
+CARRIER_LOOP_SAMPLES = 192
 CARRIER_PIN_SEGMENTS = 72
 
 SHAFT_RADIUS_MM = 5.0
-SHAFT_LOWER_HEIGHT_MM = 7.0
+SHAFT_LOWER_HEIGHT_MM = 3.0
 CAM_HEIGHT_MM = 6.0
-SHAFT_NECK_HEIGHT_MM = 5.0
+CAM_TO_SHAFT_TRANSITION_HEIGHT_MM = 6.0
+SHAFT_NECK_STRAIGHT_HEIGHT_MM = 2.0
 DIAL_HEIGHT_MM = 6.0
-ROUND_LOOP_SEGMENTS = 96
-CAM_LOOP_SEGMENTS = 128
+ROUND_LOOP_SEGMENTS = 144
+CAM_LOOP_SEGMENTS = 144
 DIAL_LOOP_SEGMENTS = 144
 
 
@@ -611,6 +613,25 @@ def add_side_wall(triangles, loop, z_bottom, z_top):
         add_triangle(triangles, b0, t1, t0)
 
 
+def add_loft_wall(triangles, loop_bottom, z_bottom, loop_top, z_top):
+    """Add a ruled wall between two equal-count CCW loops.
+
+    The ordering matches add_side_wall, so a loop that expands upward produces
+    the outward-and-downward surface needed for a support-free chamfered underside.
+    """
+    if len(loop_bottom) != len(loop_top):
+        raise ValueError('lofted loops must have the same vertex count')
+    count = len(loop_bottom)
+    for index in range(count):
+        following = (index + 1) % count
+        b0 = (loop_bottom[index][0], loop_bottom[index][1], z_bottom)
+        b1 = (loop_bottom[following][0], loop_bottom[following][1], z_bottom)
+        t0 = (loop_top[index][0], loop_top[index][1], z_top)
+        t1 = (loop_top[following][0], loop_top[following][1], z_top)
+        add_triangle(triangles, b0, b1, t1)
+        add_triangle(triangles, b0, t1, t0)
+
+
 def extrude_face_zero_to_height(outer, holes, thickness):
     planar_points, surface, planar_area = triangulate_face_with_holes(outer, holes)
     triangles = extrude_triangulated_face(planar_points, surface, outer, holes, thickness)
@@ -809,11 +830,7 @@ def build_ring_housing_mesh():
 
 
 def carrier_outer_loop(samples=CARRIER_LOOP_SAMPLES):
-    points = []
-    for index in range(samples):
-        angle = TAU * index / samples
-        radius = CARRIER_OUTER_RADIUS_MM + 0.35 * math.cos(OUTPUT_PIN_COUNT * angle)
-        points.append(polar(radius, angle))
+    points = circle_loop((0.0, 0.0), CARRIER_OUTER_RADIUS_MM, samples)
     if signed_area(points) <= 0.0:
         raise AssertionError('output carrier outer loop is not counter-clockwise')
     return points
@@ -821,33 +838,57 @@ def carrier_outer_loop(samples=CARRIER_LOOP_SAMPLES):
 
 def build_output_carrier_mesh():
     outer = carrier_outer_loop()
+    spacer_inner = circle_loop((0.0, 0.0), CARRIER_SPACER_INNER_RADIUS_MM, CARRIER_LOOP_SAMPLES)
+    spacer_inner_cw = list(reversed(spacer_inner))
+    center_hole = circle_loop((0.0, 0.0), CARRIER_CENTER_CLEARANCE_RADIUS_MM, CARRIER_PIN_SEGMENTS)
+    center_hole_cw = list(reversed(center_hole))
     pin_centers = output_bore_centers()
     pin_loops = [
         circle_loop(center, OUTPUT_PIN_RADIUS_MM, CARRIER_PIN_SEGMENTS, TAU * index / OUTPUT_PIN_COUNT)
         for index, center in enumerate(pin_centers)
     ]
-    hub_loop = circle_loop((0.0, 0.0), CARRIER_HUB_RADIUS_MM, CARRIER_PIN_SEGMENTS)
-    post_loops = pin_loops + [hub_loop]
-    post_holes = [{'points': list(reversed(loop))} for loop in post_loops]
+    pin_holes_cw = [{'points': list(reversed(loop))} for loop in pin_loops]
+
+    if CARRIER_CENTER_CLEARANCE_RADIUS_MM >= OUTPUT_PIN_ORBIT_RADIUS_MM - OUTPUT_PIN_RADIUS_MM:
+        raise AssertionError('carrier center clearance hole intersects the output-pin ring')
+    if CARRIER_SPACER_INNER_RADIUS_MM <= OUTPUT_PIN_ORBIT_RADIUS_MM + OUTPUT_PIN_RADIUS_MM:
+        raise AssertionError('carrier spacer ring intersects the output-pin ring')
+    if CARRIER_SPACER_INNER_RADIUS_MM >= CARRIER_OUTER_RADIUS_MM:
+        raise AssertionError('carrier spacer ring has no radial thickness')
 
     z0 = 0.0
     z_plate = CARRIER_PLATE_THICKNESS_MM
+    z_spacer_top = z_plate + CARRIER_SPACER_HEIGHT_MM
     z_pin_top = z_plate + CARRIER_PIN_HEIGHT_MM
-    z_hub_top = z_plate + CARRIER_HUB_HEIGHT_MM
 
     triangles = []
-    add_simple_cap(triangles, outer, z0, False)
-    add_side_wall(triangles, outer, z0, z_plate)
-    add_holed_cap(triangles, outer, post_holes, z_plate, True)
+    add_holed_cap(triangles, outer, [{'points': center_hole_cw}], z0, False)
+    add_side_wall(triangles, outer, z0, z_spacer_top)
+    add_side_wall(triangles, center_hole_cw, z0, z_plate)
+
+    exposed_top_holes = [{'points': center_hole_cw}] + pin_holes_cw
+    add_holed_cap(triangles, spacer_inner, exposed_top_holes, z_plate, True)
     for loop in pin_loops:
         add_side_wall(triangles, loop, z_plate, z_pin_top)
         add_simple_cap(triangles, loop, z_pin_top, True)
-    add_side_wall(triangles, hub_loop, z_plate, z_hub_top)
-    add_simple_cap(triangles, hub_loop, z_hub_top, True)
 
-    pin_support_margin = min(
-        math.hypot(center[0], center[1]) for center in pin_centers
+    add_side_wall(triangles, spacer_inner_cw, z_plate, z_spacer_top)
+    add_holed_cap(triangles, outer, [{'points': spacer_inner_cw}], z_spacer_top, True)
+
+    flip_reference_z_mm = HOUSING_HEIGHT_MM + z_spacer_top
+    plate_underside_assembly_z_mm = flip_reference_z_mm - z_plate
+    plate_top_assembly_z_mm = flip_reference_z_mm - z0
+    pin_tip_assembly_z_mm = flip_reference_z_mm - z_pin_top
+    spacer_seat_assembly_z_mm = flip_reference_z_mm - z_spacer_top
+    pin_end_clearance_mm = pin_tip_assembly_z_mm - HOUSING_FLOOR_THICKNESS_MM
+    pin_insertion_depth_mm = min(plate_underside_assembly_z_mm, HOUSING_FLOOR_THICKNESS_MM + DISK_THICKNESS_MM) - max(
+        pin_tip_assembly_z_mm, HOUSING_FLOOR_THICKNESS_MM
     )
+    if pin_end_clearance_mm <= 0.0:
+        raise AssertionError('carrier pin tips do not clear the housing floor')
+    if pin_insertion_depth_mm <= 3.0:
+        raise AssertionError('carrier pin insertion depth is too small')
+
     metadata = {
         'pin_count': OUTPUT_PIN_COUNT,
         'pin_centers_mm': pin_centers,
@@ -855,11 +896,22 @@ def build_output_carrier_mesh():
         'pin_radius_mm': OUTPUT_PIN_RADIUS_MM,
         'pin_diameter_mm': OUTPUT_PIN_DIAMETER_MM,
         'pin_height_above_plate_mm': CARRIER_PIN_HEIGHT_MM,
-        'hub_radius_mm': CARRIER_HUB_RADIUS_MM,
-        'hub_height_above_plate_mm': CARRIER_HUB_HEIGHT_MM,
         'plate_thickness_mm': CARRIER_PLATE_THICKNESS_MM,
         'outer_radius_nominal_mm': CARRIER_OUTER_RADIUS_MM,
-        'pin_support_margin_mm': pin_support_margin,
+        'center_clearance_radius_mm': CARRIER_CENTER_CLEARANCE_RADIUS_MM,
+        'spacer_inner_radius_mm': CARRIER_SPACER_INNER_RADIUS_MM,
+        'spacer_outer_radius_mm': CARRIER_OUTER_RADIUS_MM,
+        'spacer_height_mm': CARRIER_SPACER_HEIGHT_MM,
+        'pin_to_center_hole_ligament_mm': OUTPUT_PIN_ORBIT_RADIUS_MM - OUTPUT_PIN_RADIUS_MM - CARRIER_CENTER_CLEARANCE_RADIUS_MM,
+        'pin_to_spacer_ligament_mm': CARRIER_SPACER_INNER_RADIUS_MM - (OUTPUT_PIN_ORBIT_RADIUS_MM + OUTPUT_PIN_RADIUS_MM),
+        'print_flip_reference_z_mm': flip_reference_z_mm,
+        'assembly_transform': 'z_assembly = print_flip_reference_z_mm - z_print; pins and spacer point downward',
+        'plate_underside_assembly_z_mm': plate_underside_assembly_z_mm,
+        'plate_top_assembly_z_mm': plate_top_assembly_z_mm,
+        'pin_tip_assembly_z_mm': pin_tip_assembly_z_mm,
+        'spacer_seat_assembly_z_mm': spacer_seat_assembly_z_mm,
+        'pin_end_clearance_to_housing_floor_mm': pin_end_clearance_mm,
+        'pin_insertion_depth_in_disk_mm': pin_insertion_depth_mm,
         'rotation_extraction': 'output_angle = -input_angle / N_lobes exactly',
     }
     return triangles, metadata
@@ -883,45 +935,67 @@ def build_eccentric_cam_mesh():
     cam = circle_loop(cam_center, CAM_RADIUS_MM, CAM_LOOP_SEGMENTS)
     dial = dial_loop()
 
+    if len(shaft) != len(cam):
+        raise AssertionError('shaft and cam loops must have equal vertex counts for the transition loft')
     if math.hypot(cam_center[0], cam_center[1]) + SHAFT_RADIUS_MM >= CAM_RADIUS_MM:
         raise AssertionError('shaft must be fully nested inside the cam footprint for a clean union')
     if SHAFT_RADIUS_MM >= min(math.hypot(point[0], point[1]) for point in dial) - 1.0:
         raise AssertionError('shaft must be fully nested inside the thumb dial footprint')
 
+    # The STL is printed upside down relative to the assembly.  The scalloped
+    # dial forms the flat bed face, the cam-to-shaft transition is a shallow
+    # loft rather than a horizontal underside, and the functional cam shoulder
+    # faces upward while printing.  Flipped over during assembly, that shoulder
+    # becomes the positive axial stop on the housing floor.
     z0 = 0.0
-    z_cam_bottom = SHAFT_LOWER_HEIGHT_MM
+    z_dial_top = z0 + DIAL_HEIGHT_MM
+    z_neck_top = z_dial_top + SHAFT_NECK_STRAIGHT_HEIGHT_MM
+    z_cam_bottom = z_neck_top + CAM_TO_SHAFT_TRANSITION_HEIGHT_MM
     z_cam_top = z_cam_bottom + CAM_HEIGHT_MM
-    z_dial_bottom = z_cam_top + SHAFT_NECK_HEIGHT_MM
-    z_dial_top = z_dial_bottom + DIAL_HEIGHT_MM
+    z_shaft_top = z_cam_top + SHAFT_LOWER_HEIGHT_MM
 
     shaft_transition_holes = [{'points': shaft_hole_cw}]
     triangles = []
-    add_simple_cap(triangles, shaft, z0, False)
-    add_side_wall(triangles, shaft, z0, z_cam_bottom)
+    add_simple_cap(triangles, dial, z0, False)
+    add_side_wall(triangles, dial, z0, z_dial_top)
+    add_holed_cap(triangles, dial, shaft_transition_holes, z_dial_top, True)
 
-    # Cam underside and top side are exposed only outside the nested shaft.
-    add_holed_cap(triangles, cam, shaft_transition_holes, z_cam_bottom, False)
+    add_side_wall(triangles, shaft, z_dial_top, z_neck_top)
+    add_loft_wall(triangles, shaft, z_neck_top, cam, z_cam_bottom)
     add_side_wall(triangles, cam, z_cam_bottom, z_cam_top)
     add_holed_cap(triangles, cam, shaft_transition_holes, z_cam_top, True)
+    add_side_wall(triangles, shaft, z_cam_top, z_shaft_top)
+    add_simple_cap(triangles, shaft, z_shaft_top, True)
 
-    # Neck, then the scalloped thumb-dial grip, using the same clean stepped union.
-    add_side_wall(triangles, shaft, z_cam_top, z_dial_bottom)
-    add_holed_cap(triangles, dial, shaft_transition_holes, z_dial_bottom, False)
-    add_side_wall(triangles, dial, z_dial_bottom, z_dial_top)
-    add_simple_cap(triangles, dial, z_dial_top, True)
+    assembly_reference_z_mm = z_cam_top + HOUSING_FLOOR_THICKNESS_MM
+    cam_assembly_z_min = assembly_reference_z_mm - z_cam_top
+    cam_assembly_z_max = assembly_reference_z_mm - z_cam_bottom
+    dial_underside_assembly_z_mm = assembly_reference_z_mm - z_dial_top
+    dial_top_assembly_z_mm = assembly_reference_z_mm - z0
+    shaft_tip_assembly_z_mm = assembly_reference_z_mm - z_shaft_top
 
     metadata = {
         'eccentricity_mm': ECCENTRICITY_MM,
         'cam_center_offset_xy_mm': cam_center,
         'cam_radius_mm': CAM_RADIUS_MM,
         'cam_axial_height_mm': CAM_HEIGHT_MM,
-        'cam_z_range_mm': [z_cam_bottom, z_cam_top],
+        'cam_z_range_print_mm': [z_cam_bottom, z_cam_top],
+        'cam_z_range_assembly_mm': [cam_assembly_z_min, cam_assembly_z_max],
+        'cam_shoulder_print_z_mm': z_cam_top,
+        'cam_shoulder_assembly_z_mm': cam_assembly_z_min,
         'shaft_radius_mm': SHAFT_RADIUS_MM,
         'shaft_lower_height_mm': SHAFT_LOWER_HEIGHT_MM,
-        'shaft_neck_height_mm': SHAFT_NECK_HEIGHT_MM,
+        'shaft_neck_straight_height_mm': SHAFT_NECK_STRAIGHT_HEIGHT_MM,
+        'cam_to_shaft_transition_height_mm': CAM_TO_SHAFT_TRANSITION_HEIGHT_MM,
         'dial_radius_nominal_mm': 12.0,
         'dial_height_mm': DIAL_HEIGHT_MM,
-        'total_height_mm': z_dial_top,
+        'total_height_mm': z_shaft_top,
+        'print_orientation': 'dial flat on the build plate; the part is inverted relative to the assembly',
+        'assembly_transform': 'z_assembly = assembly_reference_z_mm - z_print',
+        'assembly_reference_z_mm': assembly_reference_z_mm,
+        'dial_underside_assembly_z_mm': dial_underside_assembly_z_mm,
+        'dial_top_assembly_z_mm': dial_top_assembly_z_mm,
+        'shaft_tip_assembly_z_mm': shaft_tip_assembly_z_mm,
         'exact_center_distance_from_input_axis_mm': math.hypot(cam_center[0], cam_center[1]),
     }
     return triangles, metadata
@@ -1180,6 +1254,81 @@ def output_pin_collision_audit(poses=360):
     }
 
 
+def output_carrier_axial_stack_audit(ring_metadata, cam_metadata, carrier_metadata):
+    """Check the defined vertical assembly stack with conservative primitive clearances.
+
+    Two plane contacts are intentional bearing/datums: the input cam shoulder on
+    the housing floor and the carrier spacer ring on the housing top deck.  All
+    other positive margins below are clearances, not contacts.
+    """
+    disk_bottom_z_mm = HOUSING_FLOOR_THICKNESS_MM
+    disk_top_z_mm = disk_bottom_z_mm + DISK_THICKNESS_MM
+    pin_tip_z_mm = carrier_metadata['pin_tip_assembly_z_mm']
+    plate_top_z_mm = carrier_metadata['plate_top_assembly_z_mm']
+    pin_insertion_depth_mm = carrier_metadata['pin_insertion_depth_in_disk_mm']
+    pin_end_clearance_mm = carrier_metadata['pin_end_clearance_to_housing_floor_mm']
+    dial_lift_clearance_mm = cam_metadata['dial_underside_assembly_z_mm'] - plate_top_z_mm
+    cam_max_radius_about_input_axis_mm = ECCENTRICITY_MM + CAM_RADIUS_MM
+    center_hole_cam_clearance_mm = CARRIER_CENTER_CLEARANCE_RADIUS_MM - cam_max_radius_about_input_axis_mm
+    dial_minimum_radius_mm = 12.0 - 0.45
+    dial_capture_overlap_mm = dial_minimum_radius_mm - CARRIER_CENTER_CLEARANCE_RADIUS_MM
+    spacer_cavity_radial_clearance_mm = CARRIER_SPACER_INNER_RADIUS_MM - HOUSING_CAVITY_RADIUS_MM
+    spacer_outer_support_margin_mm = ring_metadata['outer_min_radius_mm'] - CARRIER_OUTER_RADIUS_MM
+    spacer_ring_pin_radial_clearance_mm = CARRIER_SPACER_INNER_RADIUS_MM - (RING_PITCH_RADIUS_MM + RING_PIN_RADIUS_MM)
+    cam_to_output_pin_radial_clearance_mm = (
+        OUTPUT_PIN_ORBIT_RADIUS_MM - OUTPUT_PIN_RADIUS_MM - cam_max_radius_about_input_axis_mm
+    )
+    input_shaft_bore_clearance_mm = HOUSING_CENTER_BORE_RADIUS_MM - SHAFT_RADIUS_MM
+    cam_bore_clearance_mm = CENTRAL_BORE_IDEAL_RADIUS_MM - CAM_RADIUS_MM
+    full_lift_pin_engagement_mm = pin_insertion_depth_mm - dial_lift_clearance_mm
+
+    clearances = {
+        'pin_end_clearance_to_housing_floor_mm': pin_end_clearance_mm,
+        'pin_insertion_depth_in_disk_mm': pin_insertion_depth_mm,
+        'dial_to_carrier_top_lift_clearance_mm': dial_lift_clearance_mm,
+        'pin_engagement_at_full_dial_capture_lift_mm': full_lift_pin_engagement_mm,
+        'center_hole_to_cam_radial_clearance_mm': center_hole_cam_clearance_mm,
+        'dial_capture_overlap_mm': dial_capture_overlap_mm,
+        'spacer_to_cavity_wall_radial_clearance_mm': spacer_cavity_radial_clearance_mm,
+        'spacer_outer_support_margin_on_housing_deck_mm': spacer_outer_support_margin_mm,
+        'spacer_to_ring_pin_radial_clearance_mm': spacer_ring_pin_radial_clearance_mm,
+        'cam_to_output_pin_radial_clearance_mm': cam_to_output_pin_radial_clearance_mm,
+        'input_shaft_to_housing_bore_radial_clearance_mm': input_shaft_bore_clearance_mm,
+        'cam_to_disk_center_bore_radial_clearance_mm': cam_bore_clearance_mm,
+    }
+    positive_checks_passed = all(value > 0.0 for value in clearances.values())
+    return {
+        'assembly_datums': {
+            'housing_floor_top_z_mm': HOUSING_FLOOR_THICKNESS_MM,
+            'housing_top_deck_z_mm': HOUSING_HEIGHT_MM,
+            'disk_bottom_z_mm': disk_bottom_z_mm,
+            'disk_top_z_mm': disk_top_z_mm,
+            'cam_shoulder_z_mm': cam_metadata['cam_shoulder_assembly_z_mm'],
+            'cam_z_range_mm': cam_metadata['cam_z_range_assembly_mm'],
+            'dial_underside_z_mm': cam_metadata['dial_underside_assembly_z_mm'],
+            'carrier_spacer_seat_z_mm': carrier_metadata['spacer_seat_assembly_z_mm'],
+            'carrier_plate_underside_z_mm': carrier_metadata['plate_underside_assembly_z_mm'],
+            'carrier_plate_top_z_mm': plate_top_z_mm,
+            'carrier_pin_tip_z_mm': pin_tip_z_mm,
+        },
+        'assembly_order': [
+            'seat the cycloidal disk on the housing floor between the stationary ring pins',
+            'flip the output carrier and lower it until the outer spacer ring seats on the housing top deck',
+            'insert the input shaft and eccentric cam through the carrier center hole until the cam shoulder seats on the housing floor',
+        ],
+        'retention_method': (
+            'gravity seats the carrier spacer ring on the housing deck; after the input part is installed, '
+            'the larger thumb dial captures the carrier center hole and limits lift while the pins remain engaged'
+        ),
+        'intentional_datum_contacts': [
+            'input cam shoulder on the housing floor at z=2 mm',
+            'carrier spacer annulus on the housing top deck at z=9 mm',
+        ],
+        'clearances_mm': clearances,
+        'zero_unintended_collision_verified': positive_checks_passed,
+    }
+
+
 # ---------------------------------------------------------------------------
 # Artifact writer
 # ---------------------------------------------------------------------------
@@ -1222,9 +1371,12 @@ def generate():
         raise AssertionError('disk-to-ring-pin collision audit failed')
     if not output_collision['zero_overlap_verified']:
         raise AssertionError('output-pin-to-bore collision audit failed')
+    axial_stack = output_carrier_axial_stack_audit(ring_metadata, cam_metadata, carrier_metadata)
+    if not axial_stack['zero_unintended_collision_verified']:
+        raise AssertionError('output-carrier axial-stack audit failed')
 
     dimensions = {
-        'schema': 'cycloidaldrivelab.dimensions.v1',
+        'schema': 'cycloidaldrivelab.dimensions.v2',
         'units': 'mm',
         'mechanism': {
             'name': 'CycloidalDriveLab verified parametric cycloidal speed reducer',
@@ -1258,6 +1410,7 @@ def generate():
         'verification': {
             'disk_to_ring_pin_collision_audit': disk_collision,
             'output_pin_to_bore_collision_audit': output_collision,
+            'output_carrier_axial_stack_audit': axial_stack,
             'inscribed_bore_compensation': {
                 'segments': BORE_SEGMENTS,
                 'circumradius_multiplier': INSCRIBED_BORE_COMPENSATION,

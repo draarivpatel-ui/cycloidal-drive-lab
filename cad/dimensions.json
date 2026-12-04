@@ -85,35 +85,48 @@
       "surface_triangles_per_cap": 1882
     },
     "eccentric_cam": {
+      "assembly_reference_z_mm": 22.0,
+      "assembly_transform": "z_assembly = assembly_reference_z_mm - z_print",
       "cam_axial_height_mm": 6.0,
       "cam_center_offset_xy_mm": [
         2.0,
         0.0
       ],
       "cam_radius_mm": 8.0,
-      "cam_z_range_mm": [
-        7.0,
-        13.0
+      "cam_shoulder_assembly_z_mm": 2.0,
+      "cam_shoulder_print_z_mm": 20.0,
+      "cam_to_shaft_transition_height_mm": 6.0,
+      "cam_z_range_assembly_mm": [
+        2.0,
+        8.0
+      ],
+      "cam_z_range_print_mm": [
+        14.0,
+        20.0
       ],
       "dial_height_mm": 6.0,
       "dial_radius_nominal_mm": 12.0,
+      "dial_top_assembly_z_mm": 22.0,
+      "dial_underside_assembly_z_mm": 16.0,
       "eccentricity_mm": 2.0,
       "exact_center_distance_from_input_axis_mm": 2.0,
-      "shaft_lower_height_mm": 7.0,
-      "shaft_neck_height_mm": 5.0,
+      "print_orientation": "dial flat on the build plate; the part is inverted relative to the assembly",
+      "shaft_lower_height_mm": 3.0,
+      "shaft_neck_straight_height_mm": 2.0,
       "shaft_radius_mm": 5.0,
+      "shaft_tip_assembly_z_mm": -1.0,
       "stl": {
-        "bytes": 92684,
+        "bytes": 115084,
         "file": "cycloidal_eccentric_cam.stl",
-        "signed_volume_mm3": 4862.81937467059,
-        "triangles": 1852
+        "signed_volume_mm3": 5123.964197349156,
+        "triangles": 2300
       },
-      "total_height_mm": 24.0
+      "total_height_mm": 23.0
     },
     "output_carrier": {
-      "hub_height_above_plate_mm": 5.0,
-      "hub_radius_mm": 6.0,
-      "outer_radius_nominal_mm": 28.0,
+      "assembly_transform": "z_assembly = print_flip_reference_z_mm - z_print; pins and spacer point downward",
+      "center_clearance_radius_mm": 10.75,
+      "outer_radius_nominal_mm": 44.0,
       "pin_centers_mm": [
         [
           20.0,
@@ -138,17 +151,28 @@
       ],
       "pin_count": 5,
       "pin_diameter_mm": 6.0,
+      "pin_end_clearance_to_housing_floor_mm": 0.5,
       "pin_height_above_plate_mm": 8.0,
+      "pin_insertion_depth_in_disk_mm": 4.5,
       "pin_orbit_radius_mm": 20.0,
       "pin_radius_mm": 3.0,
-      "pin_support_margin_mm": 19.999999999999996,
+      "pin_tip_assembly_z_mm": 2.5,
+      "pin_to_center_hole_ligament_mm": 6.25,
+      "pin_to_spacer_ligament_mm": 18.0,
       "plate_thickness_mm": 4.0,
+      "plate_top_assembly_z_mm": 14.5,
+      "plate_underside_assembly_z_mm": 10.5,
+      "print_flip_reference_z_mm": 14.5,
       "rotation_extraction": "output_angle = -input_angle / N_lobes exactly",
+      "spacer_height_mm": 1.5,
+      "spacer_inner_radius_mm": 41.0,
+      "spacer_outer_radius_mm": 44.0,
+      "spacer_seat_assembly_z_mm": 9.0,
       "stl": {
-        "bytes": 158284,
+        "bytes": 163284,
         "file": "cycloidal_output_carrier.stl",
-        "signed_volume_mm3": 11546.608747101485,
-        "triangles": 3164
+        "signed_volume_mm3": 25204.77585985777,
+        "triangles": 3264
       }
     },
     "ring_housing": {
@@ -230,7 +254,7 @@
     "post_print_fit_note": "do not scale the STL files; the bore polygons already include print compensation",
     "top_solid_layers": 5
   },
-  "schema": "cycloidaldrivelab.dimensions.v1",
+  "schema": "cycloidaldrivelab.dimensions.v2",
   "units": "mm",
   "verification": {
     "disk_to_ring_pin_collision_audit": {
@@ -260,6 +284,49 @@
       "circumradius_multiplier": 1.00095268516332,
       "reason": "regular polygon flats remain tangent to the specified ideal bore circle",
       "segments": 72
+    },
+    "output_carrier_axial_stack_audit": {
+      "assembly_datums": {
+        "cam_shoulder_z_mm": 2.0,
+        "cam_z_range_mm": [
+          2.0,
+          8.0
+        ],
+        "carrier_pin_tip_z_mm": 2.5,
+        "carrier_plate_top_z_mm": 14.5,
+        "carrier_plate_underside_z_mm": 10.5,
+        "carrier_spacer_seat_z_mm": 9.0,
+        "dial_underside_z_mm": 16.0,
+        "disk_bottom_z_mm": 2.0,
+        "disk_top_z_mm": 7.0,
+        "housing_floor_top_z_mm": 2.0,
+        "housing_top_deck_z_mm": 9.0
+      },
+      "assembly_order": [
+        "seat the cycloidal disk on the housing floor between the stationary ring pins",
+        "flip the output carrier and lower it until the outer spacer ring seats on the housing top deck",
+        "insert the input shaft and eccentric cam through the carrier center hole until the cam shoulder seats on the housing floor"
+      ],
+      "clearances_mm": {
+        "cam_to_disk_center_bore_radial_clearance_mm": 0.125,
+        "cam_to_output_pin_radial_clearance_mm": 7.0,
+        "center_hole_to_cam_radial_clearance_mm": 0.75,
+        "dial_capture_overlap_mm": 0.8000000000000007,
+        "dial_to_carrier_top_lift_clearance_mm": 1.5,
+        "input_shaft_to_housing_bore_radial_clearance_mm": 0.25,
+        "pin_end_clearance_to_housing_floor_mm": 0.5,
+        "pin_engagement_at_full_dial_capture_lift_mm": 3.0,
+        "pin_insertion_depth_in_disk_mm": 4.5,
+        "spacer_outer_support_margin_on_housing_deck_mm": 1.506719447852923,
+        "spacer_to_cavity_wall_radial_clearance_mm": 0.7999999999999972,
+        "spacer_to_ring_pin_radial_clearance_mm": 2.0
+      },
+      "intentional_datum_contacts": [
+        "input cam shoulder on the housing floor at z=2 mm",
+        "carrier spacer annulus on the housing top deck at z=9 mm"
+      ],
+      "retention_method": "gravity seats the carrier spacer ring on the housing deck; after the input part is installed, the larger thumb dial captures the carrier center hole and limits lift while the pins remain engaged",
+      "zero_unintended_collision_verified": true
     },
     "output_pin_to_bore_collision_audit": {
       "bore_diameter_formula": "D_out_pin + 2e + 0.30 mm",

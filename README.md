@@ -47,7 +47,7 @@ cad/generate_cycloidal.py          pure-stdlib parametric STL generator
 cad/cycloidal_ring_housing_11p.stl stationary 11-pin housing with flat base
 cad/cycloidal_disk_10lobe.stl      10-lobe disk with compensated bores
 cad/cycloidal_eccentric_cam.stl    exact 2.0 mm eccentric cam and thumb dial
-cad/cycloidal_output_carrier.stl   5-pin output carrier
+cad/cycloidal_output_carrier.stl   5-pin output carrier with axial spacer ring
 cad/dimensions.json                machine-readable design and collision audit
 tests/test_suite.py                stdlib verification suite
 INSTRUCTABLES_WORKSHEET.md         student worksheet with real-photo placeholders
@@ -73,11 +73,12 @@ python3 -m unittest discover -s tests -v
 ```
 
 The suite checks exact binary STL lengths, degenerate triangles, watertight
-manifold edges, oriented normals, positive signed volumes, the exact 10:1
-signed ratio, the no-undercut inequality, cam eccentricity, output-bore
-inscribed-radius compensation, zero overlaps across 360 poses, real
-headless-Chrome behavior, Judge Demo cancellation and completion, offline
-hygiene, privacy hygiene, and neutral git metadata.
+manifold edges, single-shell connectivity, zero z minimum, real bed contact,
+zero over-45-degree overhang area, oriented normals, positive signed volumes,
+the exact 10:1 signed ratio, the no-undercut inequality, cam eccentricity,
+output-bore inscribed-radius compensation, zero overlaps across 360 poses, the
+defined axial assembly stack, offline hygiene, privacy hygiene, and neutral git
+metadata.  Browser smoke tests are opt-in and do not run by default.
 
 Current generated-audit values are:
 
@@ -85,8 +86,8 @@ Current generated-audit values are:
 - Minimum output-pin-to-bore clearance across 360 poses: 0.150000 mm
 - Ring housing: 6400 triangles, 320084 bytes
 - Cycloidal disk: 7508 triangles, 375484 bytes
-- Eccentric cam: 1852 triangles, 92684 bytes
-- Output carrier: 3164 triangles, 158284 bytes
+- Eccentric cam: 2300 triangles, 115084 bytes
+- Output carrier: 3264 triangles, 163284 bytes
 
 The ring-pin clearance is slightly below the ideal 0.25 mm offset because the
 smooth curve is represented by a finite printable polygon.  It remains positive
@@ -104,12 +105,29 @@ with zero overlap in every audited pose.
 - Infill: 35 percent
 - Brim: 3 mm if bed adhesion is uncertain
 - Orientation: use the exported flat orientation; no support material is intended
+- Eccentric cam print orientation: dial flat on the build plate, with the part inverted relative to assembly
+- Output carrier print orientation: pins and spacer ring upward, then flipped during assembly
 
 Do not rescale the STL files.  The central bore and five output-pin bores use
 inscribed-bore compensation: each regular polygon's flats remain tangent to the
 specified ideal circle instead of cutting inside it.  The output bores are sized
 by diameter as `D_out_pin + 2e + 0.30 mm`, giving 0.15 mm theoretical radial
 clearance after the eccentric wobble is included.
+
+## Defined assembly stack
+
+The CAD frame places the housing floor top at z = 2 mm and the housing top deck
+at z = 9 mm.  The disk occupies z = 2 to 7 mm.  The eccentric cam shoulder seats
+on the housing floor at z = 2 mm and the cam cylinder occupies z = 2 to 8 mm.
+
+The output carrier is flipped after printing.  Its 1.5 mm outer spacer ring
+seats on the housing top deck, placing the carrier plate underside at z = 10.5
+mm and the pin tips at z = 2.5 mm.  The pins therefore engage 4.5 mm of the
+disk thickness and retain 0.5 mm end clearance above the housing floor.  Gravity
+seats the carrier.  Once the input part is installed, the thumb dial captures
+the carrier center hole with 1.5 mm lift clearance, and the pins still keep
+3.0 mm engagement at that full lift.  These datums and all radial clearances
+are machine-audited in `cad/dimensions.json`.
 
 ## Safety and scope
 

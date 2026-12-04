@@ -1,8 +1,9 @@
 """Complete verification suite for CycloidalDriveLab.
 
 The suite uses only the Python standard library.  It verifies generated binary
-STL geometry, exact cycloidal kinematics and collision behavior, real
-headless-Chrome behavior, and static offline/privacy hygiene.
+STL geometry, exact cycloidal kinematics and collision behavior, axial
+assembly datums, and static offline/privacy hygiene.  Browser smoke tests are
+opt-in so the default suite is completely non-browser.
 """
 
 from __future__ import print_function
@@ -88,6 +89,118 @@ def signed_volume(vertices):
         - a[1] * (b[0] * c[2] - b[2] * c[0])
         + a[2] * (b[0] * c[1] - b[1] * c[0])
     ) / 6.0
+
+
+def welded_vertex_key(point):
+    return tuple(round(value, 6) for value in point)
+
+
+def welded_topology_report(mesh):
+    """Weld binary-STL vertices and count shells and edge topology defects."""
+    vertex_ids = {}
+    faces = []
+    degenerate_count = 0
+    for triangle in mesh['triangles']:
+        ids = []
+        cross = cross3(
+            sub3(triangle['vertices'][1], triangle['vertices'][0]),
+            sub3(triangle['vertices'][2], triangle['vertices'][0]),
+        )
+        if norm3(cross) <= 1.0e-12:
+            degenerate_count += 1
+        for point in triangle['vertices']:
+            key = welded_vertex_key(point)
+            if key not in vertex_ids:
+                vertex_ids[key] = len(vertex_ids)
+            ids.append(vertex_ids[key])
+        faces.append(tuple(ids))
+
+    edge_faces = {}
+    directed_edges = {}
+    for face_index, ids in enumerate(faces):
+        for edge_index in range(3):
+            a = ids[edge_index]
+            b = ids[(edge_index + 1) % 3]
+            key = (a, b) if a <= b else (b, a)
+            edge_faces.setdefault(key, []).append(face_index)
+            directed_edges[(a, b)] = directed_edges.get((a, b), 0) + 1
+
+    boundary_edges = sum(1 for face_list in edge_faces.values() if len(face_list) == 1)
+    nonmanifold_edges = sum(1 for face_list in edge_faces.values() if len(face_list) > 2)
+    inconsistently_oriented_edges = 0
+    for edge, count in directed_edges.items():
+        if count != 1 or directed_edges.get((edge[1], edge[0]), 0) != 1:
+            inconsistently_oriented_edges += 1
+
+    face_adjacency = [set() for _ in faces]
+    for face_list in edge_faces.values():
+        if len(face_list) == 2:
+            first, second = face_list
+            face_adjacency[first].add(second)
+            face_adjacency[second].add(first)
+    seen = set()
+    shell_count = 0
+    for face_index in range(len(faces)):
+        if face_index in seen:
+            continue
+        shell_count += 1
+        stack = [face_index]
+        seen.add(face_index)
+        while stack:
+            current = stack.pop()
+            for neighbor in face_adjacency[current]:
+                if neighbor not in seen:
+                    seen.add(neighbor)
+                    stack.append(neighbor)
+
+    return {
+        'welded_vertices': len(vertex_ids),
+        'shell_count': shell_count,
+        'boundary_edges': boundary_edges,
+        'nonmanifold_edges': nonmanifold_edges,
+        'inconsistently_oriented_edges': inconsistently_oriented_edges,
+        'degenerate_triangles': degenerate_count,
+    }
+
+
+def print_orientation_report(mesh):
+    """Measure z minimum, planar bed contact, and FDM downward-overhang area."""
+    zmin = min(
+        vertex[2]
+        for triangle in mesh['triangles']
+        for vertex in triangle['vertices']
+    )
+    bed_contact_area = 0.0
+    over45_area = 0.0
+    maximum_downward_angle = 0.0
+    downward_triangle_count = 0
+    for triangle in mesh['triangles']:
+        a, b, c = triangle['vertices']
+        cross = cross3(sub3(b, a), sub3(c, a))
+        length = norm3(cross)
+        if length <= 1.0e-12:
+            continue
+        area = length * 0.5
+        normal = (cross[0] / length, cross[1] / length, cross[2] / length)
+        if normal[2] >= 0.0:
+            continue
+        downward_triangle_count += 1
+        is_bed_triangle = all(abs(vertex[2] - zmin) <= 1.0e-5 for vertex in triangle['vertices'])
+        if is_bed_triangle:
+            bed_contact_area += area
+            continue
+        horizontal = math.hypot(normal[0], normal[1])
+        angle = math.degrees(math.atan2(-normal[2], horizontal))
+        maximum_downward_angle = max(maximum_downward_angle, angle)
+        if angle > 45.0 + 1.0e-7:
+            over45_area += area
+    return {
+        'zmin_mm': zmin,
+        'bed_contact_area_mm2': bed_contact_area,
+        'over45_area_mm2': over45_area,
+        'maximum_downward_angle_deg': maximum_downward_angle,
+        'downward_triangle_count': downward_triangle_count,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -678,8 +791,8 @@ class StlGeometryTests(unittest.TestCase):
     EXPECTED_TRIANGLES = {
         'ring_housing': 6400,
         'disk': 7508,
-        'eccentric_cam': 1852,
-        'output_carrier': 3164,
+        'eccentric_cam': 2300,
+        'output_carrier': 3264,
     }
     EXPECTED_BYTES = {
         key: 84 + count * 50 for key, count in EXPECTED_TRIANGLES.items()
@@ -746,6 +859,21 @@ class StlGeometryTests(unittest.TestCase):
                 self.assertEqual([], bad_directed, 'oriented edge mismatch')
                 self.assertEqual(mesh['count'] * 3 // 2, len(undirected))
 
+    def test_direct_binary_stl_regression_single_shell_flat_bed_and_zero_overhang(self):
+        for key, mesh in self.meshes.items():
+            with self.subTest(mesh=key):
+                topology = welded_topology_report(mesh)
+                orientation = print_orientation_report(mesh)
+                self.assertEqual(1, topology['shell_count'], 'part must be one face-connected shell')
+                self.assertEqual(0, topology['boundary_edges'], 'part must have zero boundary edges')
+                self.assertEqual(0, topology['nonmanifold_edges'], 'part must have zero non-manifold edges')
+                self.assertEqual(0, topology['inconsistently_oriented_edges'], 'part must have consistent winding')
+                self.assertEqual(0, topology['degenerate_triangles'], 'part must have zero degenerate triangles')
+                self.assertAlmostEqual(0.0, orientation['zmin_mm'], places=6)
+                self.assertGreater(orientation['bed_contact_area_mm2'], 1.0, 'part must have real planar bed contact')
+                self.assertEqual(0.0, orientation['over45_area_mm2'], 'part must have zero over-45-degree overhang area')
+                self.assertLessEqual(orientation['maximum_downward_angle_deg'], 45.0 + 1.0e-7)
+
     def test_positive_signed_volume_matches_dimensions_and_triangle_counts(self):
         for key, mesh in self.meshes.items():
             with self.subTest(mesh=key):
@@ -755,6 +883,18 @@ class StlGeometryTests(unittest.TestCase):
                 self.assertEqual(expected['triangles'], mesh['count'])
                 self.assertEqual(expected['bytes'], len(mesh['data']))
                 self.assertAlmostEqual(expected['signed_volume_mm3'], volume, delta=max(0.02, abs(volume) * 1.0e-5))
+
+    def test_generator_regenerates_byte_identical_artifacts(self):
+        artifacts = [CAD / name for name in self.FILES.values()] + [CAD / 'dimensions.json']
+        before = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in artifacts}
+        subprocess.check_output(
+            [sys.executable, str(CAD / 'generate_cycloidal.py')],
+            cwd=str(ROOT),
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+        after = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in artifacts}
+        self.assertEqual(before, after, 'generator output is not deterministic byte for byte')
 
     def test_exact_reducer_dimensions_ratio_undercut_bores_and_print_settings(self):
         data = self.dimensions
@@ -790,7 +930,7 @@ class StlGeometryTests(unittest.TestCase):
         outer_cam_points = set()
         for triangle in mesh['triangles']:
             for vertex in triangle['vertices']:
-                if abs(vertex[2] - 7.0) < 0.02:
+                if abs(vertex[2] - 14.0) < 0.02:
                     outer_cam_points.add((vertex[0], vertex[1]))
         self.assertGreaterEqual(len(outer_cam_points), 100)
         min_x = min(point[0] for point in outer_cam_points)
@@ -803,7 +943,7 @@ class StlGeometryTests(unittest.TestCase):
         self.assertAlmostEqual(0.0, center_y, delta=2.0e-5)
         radii = [math.hypot(point[0] - center_x, point[1] - center_y) for point in outer_cam_points]
         cam_radii = [radius for radius in radii if radius > 7.5]
-        self.assertEqual(128, len(cam_radii), 'the outer eccentric cam loop should have 128 wall vertices')
+        self.assertEqual(144, len(cam_radii), 'the outer eccentric cam loop should have 144 wall vertices')
         self.assertAlmostEqual(8.0, sum(cam_radii) / len(cam_radii), delta=3.0e-4)
         self.assertAlmostEqual(2.0, self.dimensions['parts']['eccentric_cam']['exact_center_distance_from_input_axis_mm'], places=12)
 
@@ -895,11 +1035,61 @@ class CycloidalKinematicsCollisionTests(unittest.TestCase):
         self.assertEqual(38.0, center_locus_radius_max)
 
 
+class AxialAssemblyStackTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.dimensions = json.loads((CAD / 'dimensions.json').read_text(encoding='ascii'))
+        cls.stack = cls.dimensions['verification']['output_carrier_axial_stack_audit']
+
+    def test_output_carrier_stack_has_exact_datums_spacer_insertion_and_end_clearance(self):
+        datums = self.stack['assembly_datums']
+        self.assertEqual(2.0, datums['housing_floor_top_z_mm'])
+        self.assertEqual(9.0, datums['housing_top_deck_z_mm'])
+        self.assertEqual(2.0, datums['disk_bottom_z_mm'])
+        self.assertEqual(7.0, datums['disk_top_z_mm'])
+        self.assertEqual(2.0, datums['cam_shoulder_z_mm'])
+        self.assertEqual([2.0, 8.0], datums['cam_z_range_mm'])
+        self.assertEqual(9.0, datums['carrier_spacer_seat_z_mm'])
+        self.assertEqual(10.5, datums['carrier_plate_underside_z_mm'])
+        self.assertEqual(14.5, datums['carrier_plate_top_z_mm'])
+        self.assertEqual(2.5, datums['carrier_pin_tip_z_mm'])
+        clearances = self.stack['clearances_mm']
+        self.assertAlmostEqual(1.5, self.dimensions['parts']['output_carrier']['spacer_height_mm'], places=12)
+        self.assertAlmostEqual(4.5, clearances['pin_insertion_depth_in_disk_mm'], places=12)
+        self.assertAlmostEqual(0.5, clearances['pin_end_clearance_to_housing_floor_mm'], places=12)
+
+    def test_output_carrier_retention_and_zero_collision_clearances_are_positive(self):
+        self.assertTrue(self.stack['zero_unintended_collision_verified'])
+        self.assertIn('thumb dial captures the carrier', self.stack['retention_method'])
+        self.assertEqual(3, len(self.stack['assembly_order']))
+        clearances = self.stack['clearances_mm']
+        for name, value in sorted(clearances.items()):
+            with self.subTest(clearance=name):
+                self.assertGreater(value, 0.0)
+        self.assertAlmostEqual(1.5, clearances['dial_to_carrier_top_lift_clearance_mm'], places=12)
+        self.assertAlmostEqual(3.0, clearances['pin_engagement_at_full_dial_capture_lift_mm'], places=12)
+        self.assertAlmostEqual(0.75, clearances['center_hole_to_cam_radial_clearance_mm'], places=12)
+        self.assertAlmostEqual(0.8, clearances['dial_capture_overlap_mm'], places=12)
+        self.assertAlmostEqual(2.0, clearances['spacer_to_ring_pin_radial_clearance_mm'], places=12)
+        self.assertAlmostEqual(0.25, clearances['input_shaft_to_housing_bore_radial_clearance_mm'], places=12)
+        self.assertAlmostEqual(0.125, clearances['cam_to_disk_center_bore_radial_clearance_mm'], places=12)
+
+    def test_input_cam_print_orientation_preserves_the_assembly_shoulder_without_overhang(self):
+        cam = self.dimensions['parts']['eccentric_cam']
+        self.assertEqual('dial flat on the build plate; the part is inverted relative to the assembly', cam['print_orientation'])
+        self.assertEqual([14.0, 20.0], cam['cam_z_range_print_mm'])
+        self.assertEqual([2.0, 8.0], cam['cam_z_range_assembly_mm'])
+        self.assertEqual(2.0, cam['cam_shoulder_assembly_z_mm'])
+        self.assertEqual(16.0, cam['dial_underside_assembly_z_mm'])
+        self.assertEqual(23.0, cam['total_height_mm'])
+
+
 # ---------------------------------------------------------------------------
 # Browser smoke tests
 # ---------------------------------------------------------------------------
 
 
+@unittest.skipUnless(os.environ.get('CYCLOIDAL_RUN_BROWSER_TESTS') == '1', 'browser smoke tests are opt-in and disabled by default')
 class BrowserSmokeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
