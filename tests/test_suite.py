@@ -19,6 +19,7 @@ import os
 import re
 import socket
 import socketserver
+import shutil
 import struct
 import subprocess
 import sys
@@ -776,6 +777,250 @@ def output_pin_collision_audit_test(poses=360):
     }
 
 
+def dot3(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def scale3(a, factor):
+    return (a[0] * factor, a[1] * factor, a[2] * factor)
+
+
+def rotate_z3(point, angle):
+    c = math.cos(angle)
+    s = math.sin(angle)
+    return (point[0] * c - point[1] * s, point[0] * s + point[1] * c, point[2])
+
+
+def mesh_triangle_vertices(mesh):
+    return [triangle['vertices'] for triangle in mesh['triangles']]
+
+
+def assembled_cycloidal_meshes(meshes, input_degrees):
+    input_angle = math.radians(input_degrees)
+    output_angle = -input_angle / N_LOBES
+    disk_center = polar2(ECC, input_angle)
+
+    def identity(point):
+        return point
+
+    def disk_transform(point):
+        rotated = rotate_z3(point, output_angle)
+        return (rotated[0] + disk_center[0], rotated[1] + disk_center[1], rotated[2] + 2.0)
+
+    def cam_transform(point):
+        x = point[0]
+        y = -point[1]
+        c = math.cos(input_angle)
+        s = math.sin(input_angle)
+        return (x * c - y * s, x * s + y * c, 22.0 - point[2])
+
+    def carrier_transform(point):
+        x = point[0]
+        y = -point[1]
+        c = math.cos(output_angle)
+        s = math.sin(output_angle)
+        return (x * c - y * s, x * s + y * c, 14.5 - point[2])
+
+    transforms = {
+        'ring_housing': identity,
+        'disk': disk_transform,
+        'eccentric_cam': cam_transform,
+        'output_carrier': carrier_transform,
+    }
+    return dict(
+        (key, [tuple(transforms[key](point) for point in triangle) for triangle in mesh_triangle_vertices(mesh)])
+        for key, mesh in meshes.items()
+    )
+
+
+def triangle_axis_separated(triangle_a, triangle_b, axis):
+    values_a = [dot3(point, axis) for point in triangle_a]
+    values_b = [dot3(point, axis) for point in triangle_b]
+    return max(values_a) < min(values_b) - 1.0e-10 or max(values_b) < min(values_a) - 1.0e-10
+
+
+def projected_without_axis(point, drop_axis):
+    if drop_axis == 0:
+        return (point[1], point[2])
+    if drop_axis == 1:
+        return (point[0], point[2])
+    return (point[0], point[1])
+
+
+def coplanar_triangles_intersect(triangle_a, triangle_b, normal):
+    drop_axis = max(range(3), key=lambda index: abs(normal[index]))
+    projected_a = [projected_without_axis(point, drop_axis) for point in triangle_a]
+    projected_b = [projected_without_axis(point, drop_axis) for point in triangle_b]
+    for polygon in (projected_a, projected_b):
+        for index in range(3):
+            start = polygon[index]
+            end = polygon[(index + 1) % 3]
+            axis = (-(end[1] - start[1]), end[0] - start[0])
+            values_a = [point[0] * axis[0] + point[1] * axis[1] for point in projected_a]
+            values_b = [point[0] * axis[0] + point[1] * axis[1] for point in projected_b]
+            if max(values_a) < min(values_b) - 1.0e-10 or max(values_b) < min(values_a) - 1.0e-10:
+                return False
+    return True
+
+
+def triangles_intersect_3d(triangle_a, triangle_b):
+    normal_a_raw = cross3(sub3(triangle_a[1], triangle_a[0]), sub3(triangle_a[2], triangle_a[0]))
+    normal_b_raw = cross3(sub3(triangle_b[1], triangle_b[0]), sub3(triangle_b[2], triangle_b[0]))
+    length_a = norm3(normal_a_raw)
+    length_b = norm3(normal_b_raw)
+    if length_a <= 1.0e-12 or length_b <= 1.0e-12:
+        return False
+    normal_a = scale3(normal_a_raw, 1.0 / length_a)
+    normal_b = scale3(normal_b_raw, 1.0 / length_b)
+    plane_offset = dot3(normal_a, triangle_a[0])
+    coplanar = norm3(cross3(normal_a, normal_b)) <= 1.0e-7 and all(
+        abs(dot3(normal_a, point) - plane_offset) <= 1.0e-7 for point in triangle_b
+    )
+    if coplanar:
+        return coplanar_triangles_intersect(triangle_a, triangle_b, normal_a)
+
+    edges_a = [
+        sub3(triangle_a[1], triangle_a[0]),
+        sub3(triangle_a[2], triangle_a[1]),
+        sub3(triangle_a[0], triangle_a[2]),
+    ]
+    edges_b = [
+        sub3(triangle_b[1], triangle_b[0]),
+        sub3(triangle_b[2], triangle_b[1]),
+        sub3(triangle_b[0], triangle_b[2]),
+    ]
+    axes = [normal_a, normal_b]
+    for edge_a in edges_a:
+        for edge_b in edges_b:
+            axis = cross3(edge_a, edge_b)
+            if norm3(axis) > 1.0e-11:
+                axes.append(axis)
+    for axis in axes:
+        if triangle_axis_separated(triangle_a, triangle_b, axis):
+            return False
+    return True
+
+
+def triangle_bounds(triangle):
+    return (
+        min(point[0] for point in triangle),
+        min(point[1] for point in triangle),
+        min(point[2] for point in triangle),
+        max(point[0] for point in triangle),
+        max(point[1] for point in triangle),
+        max(point[2] for point in triangle),
+    )
+
+
+def union_bounds(first, second):
+    return (
+        min(first[0], second[0]),
+        min(first[1], second[1]),
+        min(first[2], second[2]),
+        max(first[3], second[3]),
+        max(first[4], second[4]),
+        max(first[5], second[5]),
+    )
+
+
+def bounds_overlap(first, second):
+    return (
+        first[0] <= second[3] and second[0] <= first[3]
+        and first[1] <= second[4] and second[1] <= first[4]
+        and first[2] <= second[5] and second[2] <= first[5]
+    )
+
+
+class TriangleBVH(object):
+    def __init__(self, triangles):
+        self.triangles = triangles
+        self.nodes = []
+        self.root = self.build(list(range(len(triangles))))
+
+    def build(self, indices):
+        bounds = None
+        for index in indices:
+            triangle_box = triangle_bounds(self.triangles[index])
+            bounds = triangle_box if bounds is None else union_bounds(bounds, triangle_box)
+        node_index = len(self.nodes)
+        self.nodes.append(None)
+        if len(indices) <= 4:
+            self.nodes[node_index] = (bounds, indices, None, None)
+            return node_index
+        spans = (bounds[3] - bounds[0], bounds[4] - bounds[1], bounds[5] - bounds[2])
+        split_axis = max(range(3), key=lambda axis: spans[axis])
+        indices.sort(key=lambda index: sum(point[split_axis] for point in self.triangles[index]) / 3.0)
+        middle = len(indices) // 2
+        left = self.build(indices[:middle])
+        right = self.build(indices[middle:])
+        self.nodes[node_index] = (bounds, [], left, right)
+        return node_index
+
+    def candidate_pairs(self, other):
+        stack = [(self.root, other.root)]
+        while stack:
+            index_a, index_b = stack.pop()
+            node_a = self.nodes[index_a]
+            node_b = other.nodes[index_b]
+            if not bounds_overlap(node_a[0], node_b[0]):
+                continue
+            leaf_a = node_a[2] is None
+            leaf_b = node_b[2] is None
+            if leaf_a and leaf_b:
+                for triangle_a in node_a[1]:
+                    for triangle_b in node_b[1]:
+                        yield triangle_a, triangle_b
+            elif leaf_a:
+                stack.append((index_a, node_b[2]))
+                stack.append((index_a, node_b[3]))
+            elif leaf_b:
+                stack.append((node_a[2], index_b))
+                stack.append((node_a[3], index_b))
+            else:
+                stack.append((node_a[2], node_b[2]))
+                stack.append((node_a[2], node_b[3]))
+                stack.append((node_a[3], node_b[2]))
+                stack.append((node_a[3], node_b[3]))
+
+
+def nonhorizontal_triangles(triangles):
+    return [
+        triangle for triangle in triangles
+        if max(point[2] for point in triangle) - min(point[2] for point in triangle) > 1.0e-7
+    ]
+
+
+def assembled_wall_collision_report(meshes, input_degrees):
+    assembled = assembled_cycloidal_meshes(meshes, input_degrees)
+    walls = dict((key, nonhorizontal_triangles(triangles)) for key, triangles in assembled.items())
+    trees = dict((key, TriangleBVH(triangles)) for key, triangles in walls.items())
+    names = sorted(walls)
+    collisions = []
+    candidate_count = 0
+    pair_summaries = {}
+    for first_index, first in enumerate(names):
+        for second in names[first_index + 1:]:
+            pair_count = 0
+            pair_collisions = []
+            for index_a, index_b in trees[first].candidate_pairs(trees[second]):
+                pair_count += 1
+                if triangles_intersect_3d(walls[first][index_a], walls[second][index_b]):
+                    if len(pair_collisions) < 8:
+                        pair_collisions.append((index_a, index_b))
+            candidate_count += pair_count
+            pair_summaries[(first, second)] = {
+                'candidate_pairs': pair_count,
+                'collisions': pair_collisions,
+            }
+            collisions.extend((first, second, item) for item in pair_collisions)
+    return {
+        'input_degrees': input_degrees,
+        'candidate_count': candidate_count,
+        'collisions': collisions,
+        'pair_summaries': pair_summaries,
+    }
+
+
 # ---------------------------------------------------------------------------
 # STL geometry tests
 # ---------------------------------------------------------------------------
@@ -887,13 +1132,19 @@ class StlGeometryTests(unittest.TestCase):
     def test_generator_regenerates_byte_identical_artifacts(self):
         artifacts = [CAD / name for name in self.FILES.values()] + [CAD / 'dimensions.json']
         before = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in artifacts}
-        subprocess.check_output(
-            [sys.executable, str(CAD / 'generate_cycloidal.py')],
-            cwd=str(ROOT),
-            stderr=subprocess.STDOUT,
-            text=True,
-        )
-        after = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in artifacts}
+        with tempfile.TemporaryDirectory(prefix='cycloidal-generator-') as temporary:
+            temporary_cad = Path(temporary)
+            shutil.copy2(CAD / 'generate_cycloidal.py', temporary_cad / 'generate_cycloidal.py')
+            subprocess.check_output(
+                [sys.executable, str(temporary_cad / 'generate_cycloidal.py')],
+                cwd=str(temporary_cad),
+                stderr=subprocess.STDOUT,
+                text=True,
+            )
+            after = {
+                path.name: hashlib.sha256((temporary_cad / path.name).read_bytes()).hexdigest()
+                for path in artifacts
+            }
         self.assertEqual(before, after, 'generator output is not deterministic byte for byte')
 
     def test_exact_reducer_dimensions_ratio_undercut_bores_and_print_settings(self):
@@ -1081,7 +1332,77 @@ class AxialAssemblyStackTests(unittest.TestCase):
         self.assertEqual([2.0, 8.0], cam['cam_z_range_assembly_mm'])
         self.assertEqual(2.0, cam['cam_shoulder_assembly_z_mm'])
         self.assertEqual(16.0, cam['dial_underside_assembly_z_mm'])
-        self.assertEqual(23.0, cam['total_height_mm'])
+        self.assertEqual(21.6, cam['total_height_mm'])
+
+
+class AssembledMeshCollisionTests(unittest.TestCase):
+    FILES = {
+        'ring_housing': 'cycloidal_ring_housing_11p.stl',
+        'disk': 'cycloidal_disk_10lobe.stl',
+        'eccentric_cam': 'cycloidal_eccentric_cam.stl',
+        'output_carrier': 'cycloidal_output_carrier.stl',
+    }
+
+    @classmethod
+    def setUpClass(cls):
+        cls.meshes = {key: read_binary_stl(CAD / name) for key, name in cls.FILES.items()}
+        cls.dimensions = json.loads((CAD / 'dimensions.json').read_text(encoding='ascii'))
+
+    def test_assembled_wall_triangles_have_zero_collisions_at_representative_poses(self):
+        total_candidates = 0
+        for input_degrees in (0.0, 117.0):
+            with self.subTest(input_degrees=input_degrees):
+                report = assembled_wall_collision_report(self.meshes, input_degrees)
+                total_candidates += report['candidate_count']
+                self.assertEqual([], report['collisions'])
+                for pair, summary in sorted(report['pair_summaries'].items()):
+                    with self.subTest(pair=pair):
+                        self.assertEqual([], summary['collisions'])
+        self.assertGreater(total_candidates, 30000)
+
+    def test_assembled_mesh_datums_center_hole_and_environment_clearance_are_real(self):
+        assembled = assembled_cycloidal_meshes(self.meshes, 0.0)
+        z_values = {
+            key: [point[2] for triangle in triangles for point in triangle]
+            for key, triangles in assembled.items()
+        }
+        self.assertAlmostEqual(0.0, min(z_values['ring_housing']), delta=2.0e-5)
+        self.assertAlmostEqual(9.0, max(z_values['ring_housing']), delta=2.0e-5)
+        self.assertAlmostEqual(2.0, min(z_values['disk']), delta=2.0e-5)
+        self.assertAlmostEqual(7.0, max(z_values['disk']), delta=2.0e-5)
+        self.assertAlmostEqual(0.4, min(z_values['eccentric_cam']), delta=2.0e-5)
+        self.assertAlmostEqual(22.0, max(z_values['eccentric_cam']), delta=2.0e-5)
+        self.assertAlmostEqual(2.5, min(z_values['output_carrier']), delta=2.0e-5)
+        self.assertAlmostEqual(14.5, max(z_values['output_carrier']), delta=2.0e-5)
+        self.assertGreater(min(z_values['eccentric_cam']), min(z_values['ring_housing']))
+        self.assertAlmostEqual(0.5, min(z_values['output_carrier']) - 2.0, delta=2.0e-5)
+
+        plate_vertices = [
+            point for triangle in assembled['output_carrier'] for point in triangle
+            if 10.5 - 1.0e-5 <= point[2] <= 14.5 + 1.0e-5
+        ]
+        plate_radii = [math.hypot(point[0], point[1]) for point in plate_vertices]
+        center_hole_radius = min(plate_radii)
+        self.assertAlmostEqual(10.75, center_hole_radius, delta=3.0e-5)
+        hole_wall_vertices = [
+            point for point in plate_vertices
+            if abs(math.hypot(point[0], point[1]) - 10.75) < 2.0e-4
+        ]
+        self.assertGreaterEqual(len(hole_wall_vertices), 100)
+
+        dial_vertices = [
+            point for triangle in assembled['eccentric_cam'] for point in triangle
+            if 16.0 - 1.0e-5 <= point[2] <= 22.0 + 1.0e-5
+        ]
+        outer_dial_radii = [
+            math.hypot(point[0], point[1]) for point in dial_vertices
+            if math.hypot(point[0], point[1]) > 10.0
+        ]
+        self.assertAlmostEqual(11.55, min(outer_dial_radii), delta=3.0e-4)
+        self.assertGreater(min(outer_dial_radii) - center_hole_radius, 0.75)
+        self.assertAlmostEqual(1.5, 16.0 - max(z_values['output_carrier']), delta=2.0e-5)
+        clearances = self.dimensions['verification']['output_carrier_axial_stack_audit']['clearances_mm']
+        self.assertAlmostEqual(0.4, clearances['input_shaft_tip_to_housing_bottom_clearance_mm'], places=12)
 
 
 # ---------------------------------------------------------------------------
@@ -1464,7 +1785,8 @@ class StaticHygieneTests(unittest.TestCase):
             'offline-first', 'output_angle = -input_angle / N_lobes', 'e * N_pins < R',
             'python3 cad/generate_cycloidal.py', 'python3 -m unittest discover -s tests -v',
             'Nothing in this repository submits', 'not load-rated machine components',
-            'inscribed-bore compensation', '360 poses'
+            'inscribed-bore compensation', '360 poses', 'published on GitHub',
+            'non-horizontal triangle surfaces', 'byte-for-byte across current Python versions'
         ):
             self.assertIn(phrase, readme)
 

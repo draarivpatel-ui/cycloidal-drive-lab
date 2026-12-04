@@ -6,8 +6,8 @@ as an educational bench model: the browser page explains the moving geometry,
 while the Python generator emits watertight binary STL files and an audit JSON.
 
 Nothing in this repository submits, deploys, registers, uploads, or enters any
-contest.  The git history is local only.  Any printed parts are demonstration
-parts, not load-rated machine components.
+contest.  The source snapshot is published on GitHub.  Any printed parts are
+demonstration parts, not load-rated machine components.
 
 ## Verified reducer
 
@@ -126,8 +126,31 @@ mm and the pin tips at z = 2.5 mm.  The pins therefore engage 4.5 mm of the
 disk thickness and retain 0.5 mm end clearance above the housing floor.  Gravity
 seats the carrier.  Once the input part is installed, the thumb dial captures
 the carrier center hole with 1.5 mm lift clearance, and the pins still keep
-3.0 mm engagement at that full lift.  These datums and all radial clearances
-are machine-audited in `cad/dimensions.json`.
+3.0 mm engagement at that full lift.  The input shaft ends 0.4 mm inside the
+housing floor bore rather than protruding below the housing.  These datums and
+all radial clearances are machine-audited in `cad/dimensions.json`.
+
+Assembly order:
+
+1. Place the ring housing flat on a bench.  Lower the cycloidal disk into the
+   pin ring until its underside seats on the housing floor.
+2. Flip the output carrier so its pins and spacer ring point downward.  Align
+   the five pins with the five disk bores and lower the carrier vertically
+   until the spacer ring seats on the housing top deck.
+3. Insert the input shaft tip first through the carrier center hole.  Rotate
+   the input part and disk gently until the eccentric cam follows the disk
+   center bore, then lower the cam shoulder onto the housing floor.
+4. Turn the scalloped thumb dial by hand.  The carrier should rotate in the
+   opposite direction at one tenth of the input rate.  If anything rubs, stop
+   and inspect print fit rather than forcing the parts.
+
+The regression suite rebuilds this assembly from the shipped STL meshes,
+places the moving parts at representative kinematic poses, and checks the
+non-horizontal triangle surfaces for zero unintended 3D intersections.  It
+also checks the mesh-derived axial datums, carrier center hole, dial capture
+overlap, pin-tip clearance, and recessed shaft end.  `dimensions.json` is
+canonically rounded before serialization so the audited artifacts reproduce
+byte-for-byte across current Python versions.
 
 ## Safety and scope
 

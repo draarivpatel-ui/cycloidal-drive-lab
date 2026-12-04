@@ -16,6 +16,20 @@ TAU = math.tau if hasattr(math, 'tau') else math.pi * 2.0
 ROOT = Path(__file__).resolve().parent
 EPS = 1.0e-12
 
+
+def canonicalize_json(value):
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError('dimensions.json cannot contain a non-finite float')
+        return float(format(value, '.12g'))
+    if isinstance(value, list):
+        return [canonicalize_json(item) for item in value]
+    if isinstance(value, tuple):
+        return [canonicalize_json(item) for item in value]
+    if isinstance(value, dict):
+        return dict((key, canonicalize_json(item)) for key, item in value.items())
+    return value
+
 # Verified reducer mathematics.
 N_PINS = 11
 N_LOBES = N_PINS - 1
@@ -61,7 +75,7 @@ CARRIER_LOOP_SAMPLES = 192
 CARRIER_PIN_SEGMENTS = 72
 
 SHAFT_RADIUS_MM = 5.0
-SHAFT_LOWER_HEIGHT_MM = 3.0
+SHAFT_LOWER_HEIGHT_MM = 1.6
 CAM_HEIGHT_MM = 6.0
 CAM_TO_SHAFT_TRANSITION_HEIGHT_MM = 6.0
 SHAFT_NECK_STRAIGHT_HEIGHT_MM = 2.0
@@ -1279,6 +1293,7 @@ def output_carrier_axial_stack_audit(ring_metadata, cam_metadata, carrier_metada
         OUTPUT_PIN_ORBIT_RADIUS_MM - OUTPUT_PIN_RADIUS_MM - cam_max_radius_about_input_axis_mm
     )
     input_shaft_bore_clearance_mm = HOUSING_CENTER_BORE_RADIUS_MM - SHAFT_RADIUS_MM
+    input_shaft_tip_bottom_clearance_mm = cam_metadata['shaft_tip_assembly_z_mm']
     cam_bore_clearance_mm = CENTRAL_BORE_IDEAL_RADIUS_MM - CAM_RADIUS_MM
     full_lift_pin_engagement_mm = pin_insertion_depth_mm - dial_lift_clearance_mm
 
@@ -1294,6 +1309,7 @@ def output_carrier_axial_stack_audit(ring_metadata, cam_metadata, carrier_metada
         'spacer_to_ring_pin_radial_clearance_mm': spacer_ring_pin_radial_clearance_mm,
         'cam_to_output_pin_radial_clearance_mm': cam_to_output_pin_radial_clearance_mm,
         'input_shaft_to_housing_bore_radial_clearance_mm': input_shaft_bore_clearance_mm,
+        'input_shaft_tip_to_housing_bottom_clearance_mm': input_shaft_tip_bottom_clearance_mm,
         'cam_to_disk_center_bore_radial_clearance_mm': cam_bore_clearance_mm,
     }
     positive_checks_passed = all(value > 0.0 for value in clearances.values())
@@ -1304,6 +1320,7 @@ def output_carrier_axial_stack_audit(ring_metadata, cam_metadata, carrier_metada
             'disk_bottom_z_mm': disk_bottom_z_mm,
             'disk_top_z_mm': disk_top_z_mm,
             'cam_shoulder_z_mm': cam_metadata['cam_shoulder_assembly_z_mm'],
+            'cam_shaft_tip_z_mm': cam_metadata['shaft_tip_assembly_z_mm'],
             'cam_z_range_mm': cam_metadata['cam_z_range_assembly_mm'],
             'dial_underside_z_mm': cam_metadata['dial_underside_assembly_z_mm'],
             'carrier_spacer_seat_z_mm': carrier_metadata['spacer_seat_assembly_z_mm'],
@@ -1321,6 +1338,7 @@ def output_carrier_axial_stack_audit(ring_metadata, cam_metadata, carrier_metada
             'the larger thumb dial captures the carrier center hole and limits lift while the pins remain engaged'
         ),
         'intentional_datum_contacts': [
+            'cycloidal disk underside on the housing floor at z=2 mm',
             'input cam shoulder on the housing floor at z=2 mm',
             'carrier spacer annulus on the housing top deck at z=9 mm',
         ],
@@ -1376,7 +1394,7 @@ def generate():
         raise AssertionError('output-carrier axial-stack audit failed')
 
     dimensions = {
-        'schema': 'cycloidaldrivelab.dimensions.v2',
+        'schema': 'cycloidaldrivelab.dimensions.v3',
         'units': 'mm',
         'mechanism': {
             'name': 'CycloidalDriveLab verified parametric cycloidal speed reducer',
@@ -1459,7 +1477,7 @@ def generate():
         },
     }
 
-    (ROOT / 'dimensions.json').write_text(json.dumps(dimensions, indent=2, sort_keys=True) + '\n', encoding='ascii')
+    (ROOT / 'dimensions.json').write_text(json.dumps(canonicalize_json(dimensions), indent=2, sort_keys=True) + '\n', encoding='ascii')
     print('Generated CycloidalDriveLab CAD artifacts:')
     print('  cycloidal_ring_housing_11p.stl: %d triangles' % counts['ring_housing'])
     print('  cycloidal_disk_10lobe.stl: %d triangles' % counts['disk'])

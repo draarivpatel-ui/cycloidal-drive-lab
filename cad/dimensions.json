@@ -35,11 +35,11 @@
         "diametral_clearance_mm": 0.25,
         "ideal_inscribed_diameter_mm": 16.25,
         "ideal_inscribed_radius_mm": 8.125,
-        "polygon_circumradius_mm": 8.132740566951975,
+        "polygon_circumradius_mm": 8.13274056695,
         "segments": 72
       },
       "max_radius_mm": 34.75,
-      "min_radius_mm": 30.749999999999993,
+      "min_radius_mm": 30.75,
       "output_bores": {
         "centers_mm": [
           [
@@ -47,20 +47,20 @@
             0.0
           ],
           [
-            6.180339887498949,
-            19.02113032590307
+            6.1803398875,
+            19.0211303259
           ],
           [
-            -16.180339887498945,
-            11.755705045849465
+            -16.1803398875,
+            11.7557050458
           ],
           [
-            -16.18033988749895,
-            -11.75570504584946
+            -16.1803398875,
+            -11.7557050458
           ],
           [
-            6.180339887498945,
-            -19.021130325903073
+            6.1803398875,
+            -19.0211303259
           ]
         ],
         "count": 5,
@@ -69,16 +69,16 @@
         "ideal_inscribed_radius_mm": 5.15,
         "orbit_radius_mm": 20.0,
         "pin_diameter_mm": 6.0,
-        "polygon_circumradius_mm": 5.154906328591098,
+        "polygon_circumradius_mm": 5.15490632859,
         "segments": 72
       },
-      "planar_material_area_mm2": 2812.97620911143,
+      "planar_material_area_mm2": 2812.97620911,
       "planar_vertices_total": 1872,
       "profile_points": 1440,
       "stl": {
         "bytes": 375484,
         "file": "cycloidal_disk_10lobe.stl",
-        "signed_volume_mm3": 14064.881045557238,
+        "signed_volume_mm3": 14064.8810456,
         "thickness_mm": 5.0,
         "triangles": 7508
       },
@@ -111,17 +111,17 @@
       "eccentricity_mm": 2.0,
       "exact_center_distance_from_input_axis_mm": 2.0,
       "print_orientation": "dial flat on the build plate; the part is inverted relative to the assembly",
-      "shaft_lower_height_mm": 3.0,
+      "shaft_lower_height_mm": 1.6,
       "shaft_neck_straight_height_mm": 2.0,
       "shaft_radius_mm": 5.0,
-      "shaft_tip_assembly_z_mm": -1.0,
+      "shaft_tip_assembly_z_mm": 0.4,
       "stl": {
         "bytes": 115084,
         "file": "cycloidal_eccentric_cam.stl",
-        "signed_volume_mm3": 5123.964197349156,
+        "signed_volume_mm3": 5014.04334119,
         "triangles": 2300
       },
-      "total_height_mm": 23.0
+      "total_height_mm": 21.6
     },
     "output_carrier": {
       "assembly_transform": "z_assembly = print_flip_reference_z_mm - z_print; pins and spacer point downward",
@@ -133,20 +133,20 @@
           0.0
         ],
         [
-          6.180339887498949,
-          19.02113032590307
+          6.1803398875,
+          19.0211303259
         ],
         [
-          -16.180339887498945,
-          11.755705045849465
+          -16.1803398875,
+          11.7557050458
         ],
         [
-          -16.18033988749895,
-          -11.75570504584946
+          -16.1803398875,
+          -11.7557050458
         ],
         [
-          6.180339887498945,
-          -19.021130325903073
+          6.1803398875,
+          -19.0211303259
         ]
       ],
       "pin_count": 5,
@@ -171,7 +171,7 @@
       "stl": {
         "bytes": 163284,
         "file": "cycloidal_output_carrier.stl",
-        "signed_volume_mm3": 25204.77585985777,
+        "signed_volume_mm3": 25204.7758599,
         "triangles": 3264
       }
     },
@@ -180,63 +180,63 @@
       "center_bore_radius_mm": 5.25,
       "floor_thickness_mm": 2.0,
       "housing_height_mm": 9.0,
-      "outer_max_radius_mm": 46.84894852120103,
-      "outer_min_radius_mm": 45.50671944785292,
+      "outer_max_radius_mm": 46.8489485212,
+      "outer_min_radius_mm": 45.5067194479,
       "pin_centers_mm": [
         [
           36.0,
           0.0
         ],
         [
-          30.285127181922523,
-          19.46306942840151
+          30.2851271819,
+          19.4630694284
         ],
         [
-          14.954940468067912,
-          32.74675183276266
+          14.9549404681,
+          32.7467518328
         ],
         [
-          -5.12333417783826,
-          35.63357190771358
+          -5.12333417784,
+          35.6335719077
         ],
         [
-          -23.574986422030264,
-          27.206984676753297
+          -23.574986422,
+          27.2069846768
         ],
         [
-          -34.541747050121906,
-          10.142372046291468
+          -34.5417470501,
+          10.1423720463
         ],
         [
-          -34.54174705012191,
-          -10.142372046291458
+          -34.5417470501,
+          -10.1423720463
         ],
         [
-          -23.574986422030268,
-          -27.206984676753294
+          -23.574986422,
+          -27.2069846768
         ],
         [
-          -5.123334177838268,
-          -35.63357190771357
+          -5.12333417784,
+          -35.6335719077
         ],
         [
-          14.954940468067898,
-          -32.74675183276267
+          14.9549404681,
+          -32.7467518328
         ],
         [
-          30.285127181922523,
-          -19.46306942840151
+          30.2851271819,
+          -19.4630694284
         ]
       ],
       "pin_count": 11,
       "pin_diameter_mm": 6.0,
       "pin_height_above_floor_mm": 7.0,
       "pin_radius_mm": 3.0,
-      "pin_wall_gap_mm": 1.2000000000000028,
+      "pin_wall_gap_mm": 1.2,
       "stl": {
         "bytes": 320084,
         "file": "cycloidal_ring_housing_11p.stl",
-        "signed_volume_mm3": 26294.05892147029,
+        "signed_volume_mm3": 26294.0589215,
         "triangles": 6400
       }
     }
@@ -254,39 +254,40 @@
     "post_print_fit_note": "do not scale the STL files; the bore polygons already include print compensation",
     "top_solid_layers": 5
   },
-  "schema": "cycloidaldrivelab.dimensions.v2",
+  "schema": "cycloidaldrivelab.dimensions.v3",
   "units": "mm",
   "verification": {
     "disk_to_ring_pin_collision_audit": {
       "exact_output_angle_formula": "output_angle = -input_angle / N_lobes",
-      "maximum_of_pose_nearest_clearance_mm": 0.2491687827710507,
-      "mean_pose_nearest_clearance_mm": 0.2484136405825474,
-      "minimum_pin_center_to_boundary_mm": 3.2478484080031644,
-      "minimum_pin_to_lobe_clearance_mm": 0.24784840800316443,
+      "maximum_of_pose_nearest_clearance_mm": 0.249168782771,
+      "mean_pose_nearest_clearance_mm": 0.248413640583,
+      "minimum_pin_center_to_boundary_mm": 3.247848408,
+      "minimum_pin_to_lobe_clearance_mm": 0.247848408003,
       "overlap_count": 0,
       "pin_center_inside_profile_count": 0,
       "pins_per_pose": 11,
       "poses_checked": 360,
       "target_offset_clearance_mm": 0.25,
       "worst_case": {
-        "clearance_mm": 0.24784840800316443,
+        "clearance_mm": 0.247848408003,
         "pin_in_disk_frame_mm": [
-          34.00050820309754,
-          -0.031103390930999453
+          34.0005082031,
+          -0.031103390931
         ],
         "pin_index": 10,
         "pose_index": 326,
-        "signed_center_to_boundary_mm": 3.2478484080031644
+        "signed_center_to_boundary_mm": 3.247848408
       },
       "zero_overlap_verified": true
     },
     "inscribed_bore_compensation": {
-      "circumradius_multiplier": 1.00095268516332,
+      "circumradius_multiplier": 1.00095268516,
       "reason": "regular polygon flats remain tangent to the specified ideal bore circle",
       "segments": 72
     },
     "output_carrier_axial_stack_audit": {
       "assembly_datums": {
+        "cam_shaft_tip_z_mm": 0.4,
         "cam_shoulder_z_mm": 2.0,
         "cam_z_range_mm": [
           2.0,
@@ -311,17 +312,19 @@
         "cam_to_disk_center_bore_radial_clearance_mm": 0.125,
         "cam_to_output_pin_radial_clearance_mm": 7.0,
         "center_hole_to_cam_radial_clearance_mm": 0.75,
-        "dial_capture_overlap_mm": 0.8000000000000007,
+        "dial_capture_overlap_mm": 0.8,
         "dial_to_carrier_top_lift_clearance_mm": 1.5,
+        "input_shaft_tip_to_housing_bottom_clearance_mm": 0.4,
         "input_shaft_to_housing_bore_radial_clearance_mm": 0.25,
         "pin_end_clearance_to_housing_floor_mm": 0.5,
         "pin_engagement_at_full_dial_capture_lift_mm": 3.0,
         "pin_insertion_depth_in_disk_mm": 4.5,
-        "spacer_outer_support_margin_on_housing_deck_mm": 1.506719447852923,
-        "spacer_to_cavity_wall_radial_clearance_mm": 0.7999999999999972,
+        "spacer_outer_support_margin_on_housing_deck_mm": 1.50671944785,
+        "spacer_to_cavity_wall_radial_clearance_mm": 0.8,
         "spacer_to_ring_pin_radial_clearance_mm": 2.0
       },
       "intentional_datum_contacts": [
+        "cycloidal disk underside on the housing floor at z=2 mm",
         "input cam shoulder on the housing floor at z=2 mm",
         "carrier spacer annulus on the housing top deck at z=9 mm"
       ],
@@ -332,8 +335,8 @@
       "bore_diameter_formula": "D_out_pin + 2e + 0.30 mm",
       "bore_ideal_inscribed_diameter_mm": 10.3,
       "expected_relative_center_radius_mm": 2.0,
-      "maximum_relative_center_radius_mm": 2.0000000000000107,
-      "minimum_output_pin_to_bore_clearance_mm": 0.14999999999999236,
+      "maximum_relative_center_radius_mm": 2.0,
+      "minimum_output_pin_to_bore_clearance_mm": 0.15,
       "output_pins_per_pose": 5,
       "outside_bore_count": 0,
       "overlap_count": 0,
@@ -341,15 +344,15 @@
       "poses_checked": 360,
       "theoretical_radial_clearance_mm": 0.15,
       "worst_case": {
-        "clearance_mm": 0.14999999999999236,
-        "pin_center_to_bore_boundary_mm": 3.1499999999999924,
+        "clearance_mm": 0.15,
+        "pin_center_to_bore_boundary_mm": 3.15,
         "pin_index": 2,
         "pose_index": 75,
         "relative_center_mm": [
-          -0.26105238444010936,
-          -1.9828897227476272
+          -0.26105238444,
+          -1.98288972275
         ],
-        "relative_center_radius_mm": 2.000000000000007
+        "relative_center_radius_mm": 2.0
       },
       "zero_overlap_verified": true
     }
