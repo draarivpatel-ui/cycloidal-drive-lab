@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+  <title>CycloidalDriveLab - Parametric 10:1 Cycloidal Reducer Math Studio</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./src/cycloidal-math.js" defer></script>
+  <script src="./src/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#studio">Skip to the interactive cycloidal reducer studio</a>
+
+  <header class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">Offline parametric mechanical mathematics studio</p>
+      <h1>CycloidalDriveLab</h1>
+      <p class="lede">
+        Watch a 10-lobe cycloidal disk wobble inside 11 stationary pins, inspect the exact offset
+        epitrochoid, and audit the print clearances that let a five-pin carrier extract pure -1/10 rotation.
+      </p>
+      <ul class="trust-list" aria-label="Project properties">
+        <li>No account</li>
+        <li>No network calls</li>
+        <li>SHA-256 design audit</li>
+        <li>3D-printable CAD kit</li>
+      </ul>
+    </div>
+    <div class="hero-card" aria-label="Featured mathematical fact">
+      <span class="hero-number">10:1</span>
+      <span class="hero-label">exact signed reduction: output_angle = -input_angle / 10</span>
+    </div>
+  </header>
+
+  <main>
+    <section id="studio" class="studio-grid" aria-labelledby="studio-title">
+      <div class="canvas-card">
+        <div class="canvas-heading">
+          <div>
+            <p class="section-kicker">Live wobbling disk</p>
+            <h2 id="studio-title">Cycloidal reducer bench</h2>
+          </div>
+          <p id="status-line" class="status-pill" role="status" aria-live="polite">Loading the offline studio.</p>
+        </div>
+        <div class="canvas-frame">
+          <canvas id="cycloid-canvas" width="900" height="900" aria-label="Animated cycloidal reducer with ring pins, wobbling disk, eccentric cam, output pins, and force arrows" role="img"></canvas>
+        </div>
+        <div class="mode-strip" aria-label="Bench legend">
+          <span><i class="legend-swatch disk"></i>10-lobe disk</span>
+          <span><i class="legend-swatch pin"></i>11 fixed pins</span>
+          <span><i class="legend-swatch force"></i>contact normals</span>
+        </div>
+      </div>
+
+      <aside class="control-card" aria-label="Cycloidal reducer controls">
+        <h2>Parametric controls</h2>
+
+        <div class="control-grid">
+          <div class="control-block">
+            <div class="label-row">
+              <label for="lobe-count">Disk lobes N_lobes</label>
+              <output id="lobe-count-value" for="lobe-count">10 lobes</output>
+            </div>
+            <input id="lobe-count" type="range" min="5" max="20" step="1" value="10">
+          </div>
+
+          <div class="control-block">
+            <div class="label-row">
+              <label for="ring-radius">Pin pitch radius R</label>
+              <output id="ring-radius-value" for="ring-radius">36 mm</output>
+            </div>
+            <input id="ring-radius" type="range" min="24" max="60" step="0.5" value="36">
+          </div>
+
+          <div class="control-block">
+            <div class="label-row">
+              <label for="eccentricity">Eccentricity e</label>
+              <output id="eccentricity-value" for="eccentricity">2 mm</output>
+            </div>
+            <input id="eccentricity" type="range" min="0.4" max="5" step="0.1" value="2">
+          </div>
+
+          <div class="control-block">
+            <div class="label-row">
+              <label for="pin-radius">Ring pin radius r_p</label>
+              <output id="pin-radius-value" for="pin-radius">3 mm</output>
+            </div>
+            <input id="pin-radius" type="range" min="1.5" max="6" step="0.1" value="3">
+          </div>
+
+          <div class="control-block">
+            <label for="speed">Animation speed</label>
+            <input id="speed" type="range" min="0.05" max="1.20" step="0.05" value="0.28">
+            <output id="speed-value" for="speed">0.28 input rev/s</output>
+          </div>
+        </div>
+
+        <div class="button-row">
+          <button type="button" id="toggle-animation" class="secondary">Pause animation</button>
+          <button type="button" id="reset-animation" class="secondary">Reset phase</button>
+          <button type="button" id="default-design" class="primary">Load verified print reducer</button>
+        </div>
+
+        <div class="mode-readout-panel">
+          <h3>Signed motion extraction</h3>
+          <p id="motion-readout">pending</p>
+        </div>
+
+        <dl class="metrics">
+          <div>
+            <dt>Stationary pins</dt>
+            <dd id="pin-count-output">pending</dd>
+          </div>
+          <div>
+            <dt>Exact reduction</dt>
+            <dd id="ratio-output">pending</dd>
+          </div>
+          <div>
+            <dt>Signed output/input</dt>
+            <dd id="signed-ratio-output">pending</dd>
+          </div>
+          <div>
+            <dt>Output bore diameter</dt>
+            <dd id="output-bore-output">pending</dd>
+          </div>
+          <div>
+            <dt>Pin relative orbit</dt>
+            <dd id="relative-orbit-output">pending</dd>
+          </div>
+          <div>
+            <dt>Output radial clearance</dt>
+            <dd id="output-clearance-output">pending</dd>
+          </div>
+          <div>
+            <dt>Digest prefix</dt>
+            <dd id="digest-short">pending</dd>
+          </div>
+        </dl>
+
+        <div class="checker-panel" aria-label="Cycloidal geometry checker">
+          <h3>Exact design checker</h3>
+          <p id="geometry-status" class="check-line">pending</p>
+          <p id="undercut-status" class="check-line">pending</p>
+          <p id="contact-force-output" class="check-line">pending</p>
+        </div>
+
+        <div class="digest-panel">
+          <h3>Deterministic design digest</h3>
+          <p>The digest changes only when the mathematical reducer changes.</p>
+          <code id="design-digest" class="digest">pending</code>
+        </div>
+
+        <section class="demo-panel" aria-labelledby="demo-title">
+          <div>
+            <p class="section-kicker">One click evaluation</p>
+            <h3 id="demo-title">30-second Judge Demo</h3>
+          </div>
+          <div class="button-row demo-buttons">
+            <button type="button" id="judge-demo" class="primary">Start 30-second Judge Demo</button>
+            <button type="button" id="cancel-demo" class="secondary">Cancel demo</button>
+          </div>
+          <div class="progress-shell" aria-hidden="true"><span id="demo-progress"></span></div>
+          <p class="demo-readout"><strong id="demo-countdown">30.0 s</strong> <span id="demo-status" aria-live="polite">Ready for a three-phase deterministic demonstration.</span></p>
+          <h4>Combined audit digest</h4>
+          <code id="combined-digest" class="digest">not emitted</code>
+        </section>
+      </aside>
+    </section>
+
+    <section class="explain-grid" aria-label="Cycloidal mathematics and fabrication notes">
+      <article>
+        <p class="section-kicker">Exact pin-center locus</p>
+        <h2>An epitrochoid in the disk frame</h2>
+        <pre class="formula">x(t) = R cos(t) - e cos(N_pins t)
+y(t) = R sin(t) - e sin(N_pins t)</pre>
+        <p>
+          With t = input_angle / N_lobes, the fixed ring-pin centers trace this curve in the moving disk frame.
+          The printable disk boundary is the inward normal offset by r_p + 0.25 mm.
+        </p>
+      </article>
+      <article>
+        <p class="section-kicker">Signed reduction</p>
+        <h2>One lobe fewer than pins</h2>
+        <p class="large-math">output_angle = -input_angle / N_lobes</p>
+        <p>
+          The verified design uses 11 stationary pins and 10 disk lobes. One clockwise input turn therefore
+          produces exactly one tenth of a counterclockwise output-carrier turn with opposite sign.
+        </p>
+      </article>
+      <article>
+        <p class="section-kicker">Undercut guard</p>
+        <h2>e N_pins &lt; R</h2>
+        <p>
+          For the printable kit, 2.0 x 11 = 22 mm is safely below R = 36 mm, leaving a 14 mm margin.
+          The studio exposes the same inequality for custom sliders instead of hiding invalid geometry.
+        </p>
+      </article>
+      <article>
+        <p class="section-kicker">Fabrication kit</p>
+        <h2>Watertight printable parts</h2>
+        <p>
+          The cad folder contains a pure Python generator and binary STL files for the ring housing,
+          cycloidal disk, eccentric cam, and five-pin output carrier. Bore polygons use inscribed-radius
+          compensation, and output bores follow D_out_pin + 2e + 0.30 mm.
+        </p>
+        <ul class="file-links">
+          <li><a href="./cad/generate_cycloidal.py">Python cycloidal CAD generator</a></li>
+          <li><a href="./cad/dimensions.json">Measured dimensions JSON</a></li>
+          <li><a href="./INSTRUCTABLES_WORKSHEET.md">Student worksheet template</a></li>
+          <li><a href="./README.md">Build and verification guide</a></li>
+        </ul>
+      </article>
+    </section>
+  </main>
+
+  <footer>
+    <p>CycloidalDriveLab is a local educational prototype. Nothing here submits, deploys, registers, or uploads anything.</p>
+  </footer>
+</body>
+</html>
