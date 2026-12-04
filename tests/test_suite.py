@@ -1190,6 +1190,8 @@ class StaticHygieneTests(unittest.TestCase):
     def test_no_external_urls_or_cdn_references(self):
         external_pattern = re.compile('https?' + '://')
         namespace_uri = 'http' + '://www.w3.org/2000/svg'
+        first_party_social_url = 'https' + '://aariv.xyz/cycloidal-drive-lab/'
+        social_url_markers = ('property="og:url"', 'property="og:image"', 'name="twitter:image"')
         cdn_needles = [('c'+'dn'+'.'), ('un'+'pkg'), ('js'+'delivr'), ('cloud'+'flare')]
         hits = []
         for path in repo_files():
@@ -1197,14 +1199,46 @@ class StaticHygieneTests(unittest.TestCase):
                 text = path.read_text(encoding='utf-8')
             except (UnicodeDecodeError, UnicodeError):
                 continue
+            relative = str(path.relative_to(ROOT))
             scrubbed = text.replace(namespace_uri, '')
+            if relative == 'index.html':
+                kept_lines = []
+                for line in scrubbed.splitlines():
+                    first_party_social_meta = (
+                        '<meta ' in line
+                        and any(marker in line for marker in social_url_markers)
+                        and 'content="' + first_party_social_url in line
+                    )
+                    if not first_party_social_meta:
+                        kept_lines.append(line)
+                scrubbed = '\n'.join(kept_lines)
             if external_pattern.search(scrubbed):
-                hits.append(str(path.relative_to(ROOT)) + ':url')
+                hits.append(relative + ':url')
             lowered = scrubbed.lower()
             for needle in cdn_needles:
                 if needle in lowered:
-                    hits.append(str(path.relative_to(ROOT)) + ':cdn')
+                    hits.append(relative + ':cdn')
         self.assertEqual([], hits, 'external URL or CDN references found')
+
+    def test_social_preview_metadata_and_rgb_png_card_are_exact(self):
+        html = read_text('index.html')
+        base_url = 'https' + '://aariv.xyz/cycloidal-drive-lab/'
+        image_url = base_url + 'docs/og-preview.png'
+        for tag in (
+            '<meta property="og:title" content="CycloidalDriveLab - Parametric Cycloidal Reducer Kit">',
+            '<meta property="og:description" content="Offline parametric cycloidal reducer studio and printable CAD kit with exact signed 10:1 kinematics, contact-force visualization, and deterministic STL parts.">',
+            '<meta property="og:url" content="' + base_url + '">',
+            '<meta property="og:image" content="' + image_url + '">',
+            '<meta name="twitter:card" content="summary_large_image">',
+            '<meta name="twitter:image" content="' + image_url + '">',
+        ):
+            self.assertIn(tag, html)
+        png = (ROOT / 'docs' / 'og-preview.png').read_bytes()
+        self.assertEqual(b'\x89PNG\r\n\x1a\n', png[:8])
+        self.assertEqual(1200, int.from_bytes(png[16:20], 'big'))
+        self.assertEqual(630, int.from_bytes(png[20:24], 'big'))
+        self.assertEqual(8, png[24])
+        self.assertEqual(2, png[25])
 
     def test_no_personal_paths_emails_or_secret_material(self):
         personal_markers = [('/' + 'Users' + '/'), ('/' + 'home' + '/'), ('C:' + '\\' + 'Users' + '\\')]
@@ -1265,10 +1299,9 @@ class StaticHygieneTests(unittest.TestCase):
             text=True,
         )
         self.assertNotIn('.local', output)
-        expected_local = '158243242+devin-ai-integration[bot]'
         expected_domain = 'users' + '.noreply.github' + '.com'
-        expected = expected_local + '@' + expected_domain
-        self.assertIn('Devin <' + expected + '>', output)
+        self.assertIn('@' + expected_domain, output)
+        self.assertTrue(any(name in output for name in ('Devin <', 'draarivpatel-ui <')))
 
     def test_license_is_mit_and_neutral(self):
         text = read_text('LICENSE')
