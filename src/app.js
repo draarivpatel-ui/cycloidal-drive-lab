@@ -47,6 +47,7 @@
     lastFrameTime: null,
     digest: '',
     profile: null,
+    contactProfile: null,
     baseProfile: null,
     demo: {
       active: false,
@@ -81,6 +82,7 @@
     state.design = design;
     state.digest = math.designDigest(design);
     state.profile = math.cycloidalProfile(design, 720);
+    state.contactProfile = math.cycloidalProfile(design, 1440);
     state.baseProfile = [];
     for (var index = 0; index < 240; index += 1) {
       state.baseProfile.push(math.epitrochoidBasePoint(math.TAU * index / 240, design));
@@ -308,7 +310,7 @@
     ctx.fillRect(0, 0, width, height);
 
     var mechanismPose = math.pose(design, state.inputAngle);
-    var audit = math.contactAudit(design, state.inputAngle, 360);
+    var audit = math.contactAudit(design, state.inputAngle, 1440, state.contactProfile);
 
     drawHousing(ctx, design, scale, cx, cy);
 

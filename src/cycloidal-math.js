@@ -205,9 +205,9 @@
     return best;
   }
 
-  function contactAudit(designInput, inputAngle, samples) {
+  function contactAudit(designInput, inputAngle, samples, profileOverride) {
     var d = normalizeDesign(designInput);
-    var profile = cycloidalProfile(d, samples || 360);
+    var profile = profileOverride || cycloidalProfile(d, samples || 720);
     var mechanismPose = pose(d, inputAngle);
     var contacts = [];
     ringPinCenters(d).forEach(function inspectPin(pin) {
