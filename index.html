@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+  <meta http-equiv="Permissions-Policy" content="geolocation=(), camera=(), microphone=()">
   <title>CycloidalDriveLab - Parametric 10:1 Cycloidal Reducer Math Studio</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
@@ -15,12 +16,7 @@
 
   <header class="hero">
     <div class="hero-copy">
-      <p class="eyebrow">Offline parametric mechanical mathematics studio</p>
       <h1>CycloidalDriveLab</h1>
-      <p class="lede">
-        Watch a 10-lobe cycloidal disk wobble inside 11 stationary pins, inspect the exact offset
-        epitrochoid, and audit the print clearances that let a five-pin carrier extract pure -1/10 rotation.
-      </p>
       <ul class="trust-list" aria-label="Project properties">
         <li>No account</li>
         <li>No network calls</li>
@@ -39,7 +35,6 @@
       <div class="canvas-card">
         <div class="canvas-heading">
           <div>
-            <p class="section-kicker">Live wobbling disk</p>
             <h2 id="studio-title">Cycloidal reducer bench</h2>
           </div>
           <p id="status-line" class="status-pill" role="status" aria-live="polite">Loading the offline studio.</p>
@@ -100,7 +95,7 @@
         <div class="button-row">
           <button type="button" id="toggle-animation" class="secondary">Pause animation</button>
           <button type="button" id="reset-animation" class="secondary">Reset phase</button>
-          <button type="button" id="default-design" class="primary">Load verified print reducer</button>
+          <button type="button" id="default-design" class="primary">Load audited reducer</button>
         </div>
 
         <div class="mode-readout-panel">
@@ -154,7 +149,6 @@
 
         <section class="demo-panel" aria-labelledby="demo-title">
           <div>
-            <p class="section-kicker">One click evaluation</p>
             <h3 id="demo-title">30-second Judge Demo</h3>
           </div>
           <div class="button-row demo-buttons">
@@ -171,7 +165,6 @@
 
     <section class="explain-grid" aria-label="Cycloidal mathematics and fabrication notes">
       <article>
-        <p class="section-kicker">Exact pin-center locus</p>
         <h2>An epitrochoid in the disk frame</h2>
         <pre class="formula">x(t) = R cos(t) - e cos(N_pins t)
 y(t) = R sin(t) - e sin(N_pins t)</pre>
@@ -181,7 +174,6 @@ y(t) = R sin(t) - e sin(N_pins t)</pre>
         </p>
       </article>
       <article>
-        <p class="section-kicker">Signed reduction</p>
         <h2>One lobe fewer than pins</h2>
         <p class="large-math">output_angle = -input_angle / N_lobes</p>
         <p>
@@ -190,7 +182,6 @@ y(t) = R sin(t) - e sin(N_pins t)</pre>
         </p>
       </article>
       <article>
-        <p class="section-kicker">Undercut guard</p>
         <h2>e N_pins &lt; R</h2>
         <p>
           For the printable kit, 2.0 x 11 = 22 mm is safely below R = 36 mm, leaving a 14 mm margin.
@@ -198,7 +189,6 @@ y(t) = R sin(t) - e sin(N_pins t)</pre>
         </p>
       </article>
       <article>
-        <p class="section-kicker">Fabrication kit</p>
         <h2>Watertight printable parts</h2>
         <p>
           The cad folder contains a pure Python generator and binary STL files for the ring housing,

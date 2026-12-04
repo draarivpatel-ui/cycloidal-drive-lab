@@ -34,8 +34,7 @@ after printing and testing the real parts.
 
 ## Real build evidence placeholders
 
-Use these only after a real print exists.  Do not replace them with renders,
-stock photos, generated images, or photos copied from another project.
+Use these only after a real print exists.  Until then, use only clearly labeled CAD renders and make no physical-build or physical-print claim.  Do not replace the placeholders with stock photos, generated images, or photos copied from another project.
 
 [INSERT REAL PRINTED REDUCER PHOTO 1]
 

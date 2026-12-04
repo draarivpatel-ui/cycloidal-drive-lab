@@ -6,7 +6,7 @@ as an educational bench model: the browser page explains the moving geometry,
 while the Python generator emits watertight binary STL files and an audit JSON.
 
 Nothing in this repository submits, deploys, registers, uploads, or enters any
-contest.  The git history is local only.  The printed parts are demonstration
+contest.  The git history is local only.  Any printed parts are demonstration
 parts, not load-rated machine components.
 
 ## Verified reducer

@@ -43,7 +43,7 @@
   var state = {
     design: null,
     inputAngle: 0,
-    running: true,
+    running: !(typeof global.matchMedia === 'function' && global.matchMedia('(prefers-reduced-motion: reduce)').matches),
     lastFrameTime: null,
     digest: '',
     profile: null,
@@ -466,7 +466,7 @@
     byId('eccentricity').value = '2';
     byId('pin-radius').value = '3';
     updateOutputLabels();
-    rebuildDesign('Verified printable reducer loaded: 10 lobes, 11 pins, R=36 mm, e=2 mm.');
+    rebuildDesign('Audited printable reducer loaded: 10 lobes, 11 pins, R=36 mm, e=2 mm.');
   }
 
   function wireControls() {
@@ -494,6 +494,9 @@
     wireControls();
     updateOutputLabels();
     rebuildDesign();
+    if (!state.running) {
+      byId('toggle-animation').textContent = 'Resume animation';
+    }
     byId('cancel-demo').disabled = true;
     global.requestAnimationFrame(animationFrame);
   }

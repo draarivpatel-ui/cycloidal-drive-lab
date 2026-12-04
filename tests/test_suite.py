@@ -911,11 +911,17 @@ class BrowserSmokeTests(unittest.TestCase):
 
     def test_initial_render_math_digest_guard_and_force_diagram_are_clean(self):
         with local_static_server() as url, headless_chrome() as browser:
+            browser.call('Emulation.setDeviceMetricsOverride', {'width': 320, 'height': 700, 'deviceScaleFactor': 2, 'mobile': True})
             browser.navigate(url)
             browser.wait_until("document.readyState === 'complete' && document.getElementById('status-line').textContent.includes('Meshing audit ready')", timeout=12)
             browser.pump_events(0.25)
             state = browser.evaluate("""({
               status: document.getElementById('status-line').textContent,
+              innerWidth: window.innerWidth,
+              documentWidth: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+              horizontalOverflow: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - window.innerWidth,
+              rangeHeights: Array.from(document.querySelectorAll('input[type="range"]')).map(function(input) { return input.getBoundingClientRect().height; }),
+              eyebrowCount: document.querySelectorAll('.eyebrow, .section-kicker').length,
               digest: document.getElementById('design-digest').textContent,
               pins: document.getElementById('pin-count-output').textContent,
               ratio: document.getElementById('ratio-output').textContent,
@@ -935,6 +941,11 @@ class BrowserSmokeTests(unittest.TestCase):
               resources: performance.getEntriesByType('resource').map(function(entry) { return entry.name; })
             })""")
             self.assertIn('10 lobes, 11 pins, exact 10:1 reducer', state['status'])
+            self.assertEqual(320, state['innerWidth'])
+            self.assertEqual(320, state['documentWidth'])
+            self.assertEqual(0, state['horizontalOverflow'])
+            self.assertEqual(0, state['eyebrowCount'])
+            self.assertTrue(all(height >= 24 for height in state['rangeHeights']), state['rangeHeights'])
             self.assertRegex(state['digest'], r'^[0-9a-f]{64}$')
             self.assertEqual('11 pins', state['pins'])
             self.assertEqual('10:1', state['ratio'])
@@ -984,10 +995,20 @@ class BrowserSmokeTests(unittest.TestCase):
                 digest: document.getElementById('design-digest').textContent
               })
             """)
-            self.assertIn('Verified printable reducer loaded', restored['status'])
+            self.assertIn('Audited printable reducer loaded', restored['status'])
             self.assertIn('PASS', restored['undercut'])
             self.assertEqual(initial_digest, restored['digest'])
             browser.pump_events(0.2)
+
+            browser.call('Emulation.setEmulatedMedia', {'features': [{'name': 'prefers-reduced-motion', 'value': 'reduce'}]})
+            browser.navigate(url)
+            browser.wait_until("document.readyState === 'complete' && document.getElementById('status-line').textContent.includes('Meshing audit ready')", timeout=12)
+            reduced = browser.evaluate("""({
+              matches: matchMedia('(prefers-reduced-motion: reduce)').matches,
+              toggleText: document.getElementById('toggle-animation').textContent
+            })""")
+            self.assertTrue(reduced['matches'])
+            self.assertEqual('Resume animation', reduced['toggleText'])
             self.assert_clean_browser(browser)
 
     def test_realtime_judge_demo_early_cancel_and_full_completion_are_clean(self):
