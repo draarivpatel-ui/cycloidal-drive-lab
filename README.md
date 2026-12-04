@@ -1,7 +1,7 @@
 # CycloidalDriveLab
 
 CycloidalDriveLab is an offline-first parametric mechanical-math studio and
-3D-printable CAD kit for a verified 10:1 cycloidal speed reducer.  It is built
+3D-printable CAD kit for a mathematically verified 10:1 cycloidal speed reducer.  It is built
 as an educational bench model: the browser page explains the moving geometry,
 while the Python generator emits watertight binary STL files and an audit JSON.
 
