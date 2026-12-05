@@ -1616,11 +1616,12 @@ class StaticHygieneTests(unittest.TestCase):
 
     def test_html_asset_references_are_local_and_exist(self):
         html = read_text('index.html')
+        canonical_url = 'https' + '://aariv.xyz/cycloidal-drive-lab/'
         refs = re.findall(r'\b(?:src|href)=["\']([^"\']+)["\']', html)
         self.assertGreaterEqual(len(refs), 6)
         bad = []
         for ref in refs:
-            if ref.startswith('#'):
+            if ref.startswith('#') or ref == canonical_url:
                 continue
             if not ref.startswith('./'):
                 bad.append(ref)
@@ -1703,6 +1704,7 @@ class StaticHygieneTests(unittest.TestCase):
         namespace_uri = 'http' + '://www.w3.org/2000/svg'
         first_party_social_url = 'https' + '://aariv.xyz/cycloidal-drive-lab/'
         social_url_markers = ('property="og:url"', 'property="og:image"', 'name="twitter:image"')
+        canonical_tag = '<link rel="canonical" href="' + first_party_social_url + '" />'
         cdn_needles = [('c'+'dn'+'.'), ('un'+'pkg'), ('js'+'delivr'), ('cloud'+'flare')]
         hits = []
         for path in repo_files():
@@ -1713,6 +1715,7 @@ class StaticHygieneTests(unittest.TestCase):
             relative = str(path.relative_to(ROOT))
             scrubbed = text.replace(namespace_uri, '')
             if relative == 'index.html':
+                scrubbed = scrubbed.replace(canonical_tag, '', 1)
                 kept_lines = []
                 for line in scrubbed.splitlines():
                     first_party_social_meta = (
@@ -1739,6 +1742,7 @@ class StaticHygieneTests(unittest.TestCase):
             '<meta property="og:title" content="CycloidalDriveLab - Parametric Cycloidal Reducer Kit">',
             '<meta property="og:description" content="Offline parametric cycloidal reducer studio and printable CAD kit with exact signed 10:1 kinematics, contact-force visualization, and deterministic STL parts.">',
             '<meta property="og:url" content="' + base_url + '">',
+            '<link rel="canonical" href="' + base_url + '" />',
             '<meta property="og:image" content="' + image_url + '">',
             '<meta name="twitter:card" content="summary_large_image">',
             '<meta name="twitter:image" content="' + image_url + '">',
